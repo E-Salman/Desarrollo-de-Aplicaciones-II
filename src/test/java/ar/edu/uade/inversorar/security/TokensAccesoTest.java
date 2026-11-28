@@ -27,6 +27,13 @@ class TokensAccesoTest {
         assertThrows(JWTVerificationException.class, () -> tokens.verificar(token));
     }
 
+    @Test void cadaDespliegueGeneraSuPropiaClaveAlAzar() {
+        var primero = new TokensAcceso();
+        var token = primero.emitir("ana@example.com", Set.of("USUARIO"), "sesion", Instant.now());
+        assertEquals("ana@example.com", primero.verificar(token).getSubject());
+        assertThrows(JWTVerificationException.class, () -> new TokensAcceso().verificar(token));
+    }
+
     @Test void rechazaExpiradoYAlgoritmoNone() {
         var expirado = tokens.emitir("ana@example.com", Set.of("USUARIO"), "sesion", Instant.now().minusSeconds(901));
         var sinFirma = JWT.create().withSubject("ana@example.com").sign(Algorithm.none());

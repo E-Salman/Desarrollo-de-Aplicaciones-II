@@ -92,4 +92,11 @@ class ProveedorGeminiTest {
         assertThrows(IllegalArgumentException.class, () -> new ProveedorGemini("http://x", "../../otro", "k", reloj));
         assertEquals(ProveedorGemini.MODELO_POR_DEFECTO, new ProveedorGemini("k").modelo());
     }
+
+    @Test void siElServidorNoEstaEsUnErrorDeConexion() throws Exception {
+        int libre; try (var s = new java.net.ServerSocket(0)) { libre = s.getLocalPort(); }
+        var apagado = new ProveedorGemini("http://localhost:" + libre, "gemini-3.5-flash-lite", "clave-de-prueba", reloj);
+        var e = assertThrows(ServicioNoDisponible.class, () -> apagado.responder("i", "p", Duration.ofSeconds(2)));
+        assertTrue(e.getMessage().contains("error de conexión"), e.getMessage());
+    }
 }
