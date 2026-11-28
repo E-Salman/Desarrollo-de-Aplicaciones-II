@@ -22,12 +22,12 @@ Para el registro/login actual usar [AUTENTICACION.md](AUTENTICACION.md) y
 
 ### Análisis estático (SonarCloud)
 
-El CI analiza cada push con SonarCloud, usando la cobertura de JaCoCo, y espera el resultado del Quality Gate "Sonar way". Si el gate falla, el CI falla. Si el repositorio no tiene el secreto `SONAR_TOKEN`, por ejemplo en un PR desde un fork, el paso se saltea.
+El CI analiza con SonarCloud cada push a `entrega_final`, la rama principal del equipo, usando la cobertura de JaCoCo, y espera el resultado del Quality Gate "Sonar way". Si el gate falla, el CI falla. En las demás ramas el paso se saltea, porque el plan gratuito de SonarCloud solo analiza la rama principal. También se saltea si el repositorio no tiene el secreto `SONAR_TOKEN`.
 
 Alta, una sola vez, por un administrador del repositorio:
 
 1. Entrar a sonarcloud.io con GitHub e importar el repositorio. Las claves esperadas son la organización `e-salman` y el proyecto `E-Salman_Desarrollo-de-Aplicaciones-II`. Si SonarCloud asigna otras, hay que cambiarlas en el `pom.xml`.
-2. En el proyecto, ir a *Administration → Analysis Method* y desactivar *Automatic Analysis*, porque el análisis lo hace el CI.
+2. En el proyecto, ir a *Administration → Analysis Method* y desactivar *Automatic Analysis*, porque el análisis lo hace el CI. En *Administration → Branches and Pull Requests*, renombrar la rama principal a `entrega_final`.
 3. Generar un token en *My Account → Security* y guardarlo en GitHub, en *Settings → Secrets and variables → Actions*, como `SONAR_TOKEN`.
 
 ## Seguridad, ZAP, accesibilidad y carga
