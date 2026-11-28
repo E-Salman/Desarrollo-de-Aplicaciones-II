@@ -84,4 +84,11 @@ class NoticiasGoogleTest {
         assertThrows(ServicioNoDisponible.class, () -> noticias.buscar("Bitcoin", Duration.ofMillis(300)));
         assertThrows(ServicioNoDisponible.class, () -> new NoticiasGoogle(google.url(""), reloj).buscar("Bitcoin", Duration.ZERO));
     }
+
+    @Test void siElServidorNoEstaEsUnErrorDeConexion() throws Exception {
+        int libre; try (var s = new java.net.ServerSocket(0)) { libre = s.getLocalPort(); }
+        var apagado = new NoticiasGoogle("http://localhost:" + libre, reloj);
+        var e = assertThrows(ServicioNoDisponible.class, () -> apagado.buscar("Bitcoin", Duration.ofSeconds(2)));
+        assertTrue(e.getMessage().contains("error de conexión"), e.getMessage());
+    }
 }

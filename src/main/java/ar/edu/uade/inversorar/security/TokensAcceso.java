@@ -38,9 +38,11 @@ public class TokensAcceso {
                 .withClaimPresence("jti").withClaimPresence("roles").build();
     }
 
+    private static final SecureRandom AZAR = new SecureRandom();
+
     private static byte[] nuevaClave() {
         byte[] clave = new byte[32];
-        new SecureRandom().nextBytes(clave);
+        AZAR.nextBytes(clave);
         return clave;
     }
 
