@@ -20,6 +20,16 @@ Para el registro/login actual usar [AUTENTICACION.md](AUTENTICACION.md) y
 - La cobertura de ramas pasó de 61% a 85,8% con `ReglasDeNegocioTest`. Ese test cubre las validaciones y los caminos alternativos de catálogo, compra, venta, usuarios, órdenes y asistente, y verifica el mensaje de cada rechazo y que no se persista nada. Por eso también elimina mutantes y no solo suma cobertura.
 - De los 39 mutantes no eliminados, 23 sobreviven y 16 caen en código sin cubrir. Los que sobreviven son sobre todo límites de comparaciones (`<` en lugar de `<=`) en `PortfolioServiceBean` (7), `CompraServiceBean` (6) y `VentaServiceBean` (4). Quedan para revisar si sobra tiempo.
 
+### Análisis estático (SonarCloud)
+
+El CI analiza cada push con SonarCloud, usando la cobertura de JaCoCo, y espera el resultado del Quality Gate "Sonar way". Si el gate falla, el CI falla. Si el repositorio no tiene el secreto `SONAR_TOKEN`, por ejemplo en un PR desde un fork, el paso se saltea.
+
+Alta, una sola vez, por un administrador del repositorio:
+
+1. Entrar a sonarcloud.io con GitHub e importar el repositorio. Las claves esperadas son la organización `e-salman` y el proyecto `E-Salman_Desarrollo-de-Aplicaciones-II`. Si SonarCloud asigna otras, hay que cambiarlas en el `pom.xml`.
+2. En el proyecto, ir a *Administration → Analysis Method* y desactivar *Automatic Analysis*, porque el análisis lo hace el CI.
+3. Generar un token en *My Account → Security* y guardarlo en GitHub, en *Settings → Secrets and variables → Actions*, como `SONAR_TOKEN`.
+
 Historial: en la primera entrega eran 21 pruebas en ComponentesTest y PortfolioSesionTest (`mvn package` con Java 17 y Maven 3.9.9, también en el perfil `demo-init`).
 
 Cobertura: promedio ponderado, vacío, pérdida, Strategy sustituible, consulta por identidad, compra y total, entradas inválidas sin persistencia, simulador aislado y copias defensivas, suma de porcentajes y resolución por principal/rol. Se agregaron casos para separación de monedas, precios de diez decimales y rechazo de compras sin datos suficientes. Estas pruebas no reemplazan las del contenedor.
