@@ -5,7 +5,22 @@ Para el registro/login actual usar [AUTENTICACION.md](AUTENTICACION.md) y
 
 ## Unitarias
 
-`mvn test`: 21 pruebas JUnit/Mockito en ComponentesTest y PortfolioSesionTest, sin fallos ni errores. `mvn package`: BUILD SUCCESS y WAR generado. Java 17, Maven 3.9.9. También se probó el empaquetado `demo-init`. El perfil `mysql` también se desplegó y verificó contra la importación local del SQL del equipo.
+`.\mvnw.cmd -Pmysql clean verify`: 193 pruebas JUnit/Mockito sin fallas ni errores (28/11/2026). Las pruebas de IA contra Gemini real no cuentan: se corren a mano (ver [ASISTENTE_IA.md](ASISTENTE_IA.md)).
+
+### Cobertura y mutación de la capa de negocio
+
+| Métrica | Herramienta | Meta | Resultado (28/11/2026) |
+|---|---|---|---|
+| Cobertura de ramas de `business` | JaCoCo | 70% | **85,8%** (235 de 274 ramas) |
+| Cobertura de líneas de `business` | JaCoCo | — | 89,4% |
+| Mutantes eliminados en `business` | PIT | 60% | **85%** (223 de 262) |
+
+- **JaCoCo:** `.\mvnw.cmd -Pmysql clean verify` genera `target/site/jacoco/index.html`. El CI publica la cobertura por paquete.
+- **PIT:** `.\mvnw.cmd -Pmysql test-compile org.pitest:pitest-maven:mutationCoverage` genera `target/pit-reports/index.html`. Muta las clases de `business` (sin los DTO ni `DatosIniciales`, que solo carga datos de demo) con los tests de ese paquete. Si baja de 60%, el build falla. No se puede combinar con `-DskipTests`, porque PIT también se saltea.
+- La cobertura de ramas pasó de 61% a 85,8% con `ReglasDeNegocioTest`. Ese test cubre las validaciones y los caminos alternativos de catálogo, compra, venta, usuarios, órdenes y asistente, y verifica el mensaje de cada rechazo y que no se persista nada. Por eso también elimina mutantes y no solo suma cobertura.
+- De los 39 mutantes no eliminados, 23 sobreviven y 16 caen en código sin cubrir. Los que sobreviven son sobre todo límites de comparaciones (`<` en lugar de `<=`) en `PortfolioServiceBean` (7), `CompraServiceBean` (6) y `VentaServiceBean` (4). Quedan para revisar si sobra tiempo.
+
+Historial: en la primera entrega eran 21 pruebas en ComponentesTest y PortfolioSesionTest (`mvn package` con Java 17 y Maven 3.9.9, también en el perfil `demo-init`).
 
 Cobertura: promedio ponderado, vacío, pérdida, Strategy sustituible, consulta por identidad, compra y total, entradas inválidas sin persistencia, simulador aislado y copias defensivas, suma de porcentajes y resolución por principal/rol. Se agregaron casos para separación de monedas, precios de diez decimales y rechazo de compras sin datos suficientes. Estas pruebas no reemplazan las del contenedor.
 

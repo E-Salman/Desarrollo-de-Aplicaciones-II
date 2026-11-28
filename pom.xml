@@ -70,6 +70,25 @@
                     <execution><id>reporte</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
                 </executions>
             </plugin>
+            <!-- Mutación: "mvnw -Pmysql test-compile org.pitest:pitest-maven:mutationCoverage"
+                 deja el reporte en target/pit-reports/index.html. Corta si la mutación de negocio baja de 60%. -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.17.0</version>
+                <dependencies>
+                    <dependency><groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.1</version></dependency>
+                </dependencies>
+                <configuration>
+                    <targetClasses><param>ar.edu.uade.inversorar.business.*</param></targetClasses>
+                    <targetTests><param>ar.edu.uade.inversorar.business.*</param></targetTests>
+                    <excludedClasses><param>ar.edu.uade.inversorar.business.dto.*</param><param>ar.edu.uade.inversorar.business.DatosIniciales</param></excludedClasses>
+                    <mutationThreshold>60</mutationThreshold>
+                    <outputFormats><param>HTML</param><param>XML</param></outputFormats>
+                    <timestampedReports>false</timestampedReports>
+                    <threads>4</threads>
+                </configuration>
+            </plugin>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
