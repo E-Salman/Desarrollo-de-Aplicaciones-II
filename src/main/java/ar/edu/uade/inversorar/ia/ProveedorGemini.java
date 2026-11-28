@@ -85,6 +85,9 @@ public class ProveedorGemini implements ProveedorIA {
             Thread.currentThread().interrupt();
             throw new ServicioNoDisponible("Consulta interrumpida");
         } catch (Exception e) {
+            // El HttpClient tiene el mismo plazo: si vence primero, llega como HttpTimeoutException y también es "sin respuesta".
+            if (e.getCause() instanceof java.net.http.HttpTimeoutException t && !(t instanceof java.net.http.HttpConnectTimeoutException))
+                throw pausar("sin respuesta en " + plazo.toMillis() + " ms", ahora);
             throw pausar("error de conexión (" + (e.getCause() != null ? e.getCause().getClass().getSimpleName() : e.getClass().getSimpleName()) + ")", ahora);
         }
         if (r.statusCode() != 200) {

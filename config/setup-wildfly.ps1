@@ -34,7 +34,8 @@ param(
     [switch]$CambiarConexion, # vuelve a preguntar servidor, puerto, base, usuario y contraseña
     [switch]$CambiarPassword,
     [string]$DriverJar,       # ruta a un mysql-connector-j*.jar, si no se quiere buscar ni descargar
-    [switch]$SinCompilar
+    [switch]$SinCompilar,
+    [switch]$HerramientasQA   # además baja gitleaks, k6, ZAP y Lighthouse (scripts\instalar-herramientas-qa.ps1)
 )
 $DriverVersion = "8.4.0"
 
@@ -337,6 +338,11 @@ if ((HashDesplegado) -eq $hashWar -and (EstadoDespliegue) -match '"OK"') {
     }
     if (-not $listo) { Falla "El despliegue no terminó a tiempo. Ver el log en $WildflyHome\standalone\log\server.log" }
     Ok "inversorar.war desplegado"
+}
+
+if ($HerramientasQA) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo "scripts\instalar-herramientas-qa.ps1")
+    if ($LASTEXITCODE -ne 0) { Falla "No se pudieron instalar las herramientas de QA" }
 }
 
 Write-Host ""

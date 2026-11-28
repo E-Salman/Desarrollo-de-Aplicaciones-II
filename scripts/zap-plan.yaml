@@ -1,0 +1,56 @@
+# Plan de OWASP ZAP (Automation Framework): escaneo pasivo con la sesión de una cuenta QA.
+# Lo corre scripts/escaneo-zap.ps1, que define ZAP_BASE, ZAP_COOKIE y ZAP_SALIDA.
+# Sin escaneo activo: los ataques enviarían formularios (registro, compras) y ensuciarían la base.
+env:
+  contexts:
+    - name: inversorar
+      urls: ["${ZAP_BASE}/"]
+      includePaths: ["${ZAP_BASE}.*"]
+      excludePaths: ["${ZAP_BASE}/logout.*"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: replacer
+    parameters:
+      deleteAllRules: true
+    rules:
+      - description: Sesión de la cuenta QA
+        matchType: req_header
+        matchString: Cookie
+        replacementString: "${ZAP_COOKIE}"
+  - type: requestor
+    requests:
+      - url: "${ZAP_BASE}/login"
+      - url: "${ZAP_BASE}/registro"
+      - url: "${ZAP_BASE}/dashboard"
+      - url: "${ZAP_BASE}/favoritos"
+      - url: "${ZAP_BASE}/simulador"
+      - url: "${ZAP_BASE}/api/portfolio/resumen"
+      - url: "${ZAP_BASE}/api/portfolio/posiciones"
+      - url: "${ZAP_BASE}/api/portfolio/simulacion"
+      - url: "${ZAP_BASE}/api/ordenes"
+      - url: "${ZAP_BASE}/api/catalogo?q=btc"
+      - url: "${ZAP_BASE}/api/catalogo/configuracion"
+      - url: "${ZAP_BASE}/api/instrumentos"
+      - url: "${ZAP_BASE}/api/asistente/estado"
+      - url: "${ZAP_BASE}/no-existe"
+  - type: spider
+    parameters:
+      context: inversorar
+      maxDuration: 2
+      processForm: false
+      postForm: false
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: "${ZAP_SALIDA}"
+      reportFile: zap-inversorar.html
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "${ZAP_SALIDA}"
+      reportFile: zap-inversorar.json

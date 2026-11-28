@@ -19,7 +19,9 @@ class MercadoLegadoClienteTest {
 
     @BeforeEach void levantar() throws Exception {
         mercado = new ServidorFalso();
-        cliente = new MercadoLegadoCliente(URI.create(mercado.url("/mercado")), Duration.ofMillis(400));
+        // 1,5 s: con 400 ms el primer pedido (arranque del HttpClient) fallaba a veces en el runner del CI.
+        // Sigue muy por debajo de la demora de 3 s que usa la prueba de timeout.
+        cliente = new MercadoLegadoCliente(URI.create(mercado.url("/mercado")), Duration.ofMillis(1500));
     }
     @AfterEach void apagar() { mercado.close(); }
 

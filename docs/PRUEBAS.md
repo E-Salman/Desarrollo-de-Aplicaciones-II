@@ -30,6 +30,62 @@ Alta, una sola vez, por un administrador del repositorio:
 2. En el proyecto, ir a *Administration → Analysis Method* y desactivar *Automatic Analysis*, porque el análisis lo hace el CI.
 3. Generar un token en *My Account → Security* y guardarlo en GitHub, en *Settings → Secrets and variables → Actions*, como `SONAR_TOKEN`.
 
+## Seguridad, ZAP, accesibilidad y carga
+
+Las herramientas se descargan con `scripts\instalar-herramientas-qa.ps1` (o `config\setup-wildfly.ps1 -HerramientasQA`) en `.tools\qa`, con versiones fijas y verificadas por SHA-256: gitleaks 8.30.1, k6 2.4.0, OWASP ZAP 2.17.0 (sin Docker, con el Java 17+ de `JAVA_HOME`) y Lighthouse 13.6.0. Todas las pruebas usan cuentas `qa-...@inversorar.test` creadas por los scripts con contraseñas al azar. Al terminar se borran con `config/mysql-limpiar-cuentas-qa.sql`, que no toca ninguna otra cuenta.
+
+| Prueba | Comando | Meta | Resultado (28/11/2026) |
+|---|---|---|---|
+| Secretos en el historial | `.tools\qa\gitleaks\gitleaks.exe git . --log-opts="--all" --redact` | Ninguno | **Ninguno** en 42 commits de todas las ramas |
+| Seguridad en vivo | `node scripts/pruebas-seguridad.mjs` | Todo correcto | **53 de 53** |
+| OWASP ZAP | `scripts\escaneo-zap.ps1` | Sin alertas High | **0 High, 0 Medium, 0 Low** (2 informativas) |
+| Lighthouse, móvil | ver abajo | Accesibilidad ≥ 90 | **Accesibilidad 100** en login, dashboard, favoritos y simulador |
+| Carga | `scripts\prueba-carga.ps1 -Usuarios 20` | p95 < 500 ms | **p95 40 ms**, p99 71 ms, 0% de errores (7.924 pedidos) |
+
+**Seguridad en vivo** (`scripts/pruebas-seguridad.mjs`):
+- **Autenticación:** 11 endpoints sin sesión responden 401.
+- **JWT:** se rechazan un payload alterado (otra cuenta u otros roles), `alg: none`, otra clave, `exp` vencido, un token malformado, un token válido usado con la sesión de otra cuenta y un token robado sin la cookie de sesión.
+- **BOLA/IDOR:** otra cuenta no puede leer, cancelar, descartar ni reintentar una orden ajena, ni verla al enumerar 20 IDs vecinos. Reusar la `Idempotency-Key` de otra cuenta no devuelve su respuesta.
+- **BFLA:** la app tiene un solo rol (`USUARIO`). Se probaron métodos no expuestos (405), la consola de WildFly sin credenciales (401) y que la simulación de una cuenta no altere la de otra.
+- **Inyecciones:** SQL en la búsqueda, en el ticker y en el ID de la ruta; comodines de `LIKE`; JSON malformado (400 sin stack); un formulario contra un endpoint JSON (415); XSS reflejado; login sin token CSRF (403).
+- **Encabezados de seguridad** y página de error sin datos del servidor.
+- **Fuerza bruta:** con más de 5 intentos de login por minuto para un mismo email, responde 429 con `Retry-After`, y durante el bloqueo ni la contraseña correcta entra.
+
+**Defectos que encontraron estas pruebas, ya corregidos:**
+- Faltaban los encabezados de seguridad. `FiltroEncabezadosSeguridad` agrega:
+  - una CSP con nonce: sin `unsafe-inline` y solo con Chart.js y Google Fonts como orígenes externos;
+  - `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y `Cross-Origin-Opener-Policy`.
+
+  Para la CSP, los scripts inline de las vistas llevan el nonce y los `onclick` del login y del registro pasaron a JavaScript.
+- `%` y `_` en la búsqueda del catálogo funcionaban como comodines de `LIKE` y devolvían todo el catálogo. Ahora se buscan literales.
+- ZAP marcó dos alertas Low. La cookie `JSESSIONID` no tenía `SameSite`: ahora es `Strict` (`WEB-INF/undertow-handlers.conf`). El encabezado `X-Powered-By: JSP/3.1` revelaba la tecnología: lo desactiva `config/wildfly-security.cli`.
+
+**ZAP** corre en modo pasivo (spider y análisis de las respuestas) con la sesión de una cuenta QA, sobre las pantallas y los endpoints GET de la API (`scripts/zap-plan.yaml`). No se corre el escaneo activo, porque enviaría formularios (registro, compras) con datos basura a la base.
+
+**Lighthouse** (perfil móvil):
+
+```powershell
+node .tools\qa\lighthouse\node_modules\lighthouse\cli\index.js http://127.0.0.1:8080/inversorar/login --view
+```
+
+Para las pantallas con login se pasa la cookie que imprime `node scripts/sesion-qa.mjs` con `--extra-headers`.
+
+| Pantalla | Performance | Accesibilidad | Buenas prácticas | SEO |
+|---|---|---|---|---|
+| Login | 92 | 100 | 81 | 90 |
+| Dashboard | 85 | 100 | 81 | 90 |
+| Favoritos | 88 | 100 | 81 | 90 |
+| Simulador | 88 | 100 | 81 | 90 |
+
+- Buenas prácticas baja solo porque el entorno local usa HTTP y no HTTPS.
+- La performance la limita el primer pintado: las fuentes de Google se cargan con `@import` desde el CSS.
+
+**Carga** (`scripts/carga/k6-carga.js`):
+- 20 usuarios virtuales, cada uno con su propia cuenta, porque el límite de pedidos es por usuario.
+- Cada usuario navega a ritmo humano: dashboard, resumen, posiciones, órdenes, búsqueda en el catálogo MySQL de 1.365 instrumentos, historial de precios y simulación.
+- Las etapas son 30 s de subida, 2 min sostenidos y 15 s de bajada, con unos 48 pedidos por segundo.
+- El asistente de IA queda afuera, porque depende del cupo de Gemini.
+
 Historial: en la primera entrega eran 21 pruebas en ComponentesTest y PortfolioSesionTest (`mvn package` con Java 17 y Maven 3.9.9, también en el perfil `demo-init`).
 
 Cobertura: promedio ponderado, vacío, pérdida, Strategy sustituible, consulta por identidad, compra y total, entradas inválidas sin persistencia, simulador aislado y copias defensivas, suma de porcentajes y resolución por principal/rol. Se agregaron casos para separación de monedas, precios de diez decimales y rechazo de compras sin datos suficientes. Estas pruebas no reemplazan las del contenedor.

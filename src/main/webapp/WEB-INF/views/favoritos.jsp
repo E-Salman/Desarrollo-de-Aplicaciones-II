@@ -105,7 +105,7 @@
 
     </main>
 
-    <script>
+    <script nonce="<%= request.getAttribute("cspNonce") %>">
         window.APP_CONTEXT =
             '<%= request.getContextPath() %>';
     </script>
