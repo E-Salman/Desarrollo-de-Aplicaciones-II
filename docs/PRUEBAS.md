@@ -5,7 +5,88 @@ Para el registro/login actual usar [AUTENTICACION.md](AUTENTICACION.md) y
 
 ## Unitarias
 
-`mvn test`: 21 pruebas JUnit/Mockito en ComponentesTest y PortfolioSesionTest, sin fallos ni errores. `mvn package`: BUILD SUCCESS y WAR generado. Java 17, Maven 3.9.9. También se probó el empaquetado `demo-init`. El perfil `mysql` también se desplegó y verificó contra la importación local del SQL del equipo.
+`.\mvnw.cmd -Pmysql clean verify`: 193 pruebas JUnit/Mockito sin fallas ni errores (28/11/2026). Las pruebas de IA contra Gemini real no cuentan: se corren a mano (ver [ASISTENTE_IA.md](ASISTENTE_IA.md)).
+
+### Cobertura y mutación de la capa de negocio
+
+| Métrica | Herramienta | Meta | Resultado (28/11/2026) |
+|---|---|---|---|
+| Cobertura de ramas de `business` | JaCoCo | 70% | **85,8%** (235 de 274 ramas) |
+| Cobertura de líneas de `business` | JaCoCo | — | 89,4% |
+| Mutantes eliminados en `business` | PIT | 60% | **85%** (223 de 262) |
+
+- **JaCoCo:** `.\mvnw.cmd -Pmysql clean verify` genera `target/site/jacoco/index.html`. El CI publica la cobertura por paquete.
+- **PIT:** `.\mvnw.cmd -Pmysql test-compile org.pitest:pitest-maven:mutationCoverage` genera `target/pit-reports/index.html`. Muta las clases de `business` (sin los DTO ni `DatosIniciales`, que solo carga datos de demo) con los tests de ese paquete. Si baja de 60%, el build falla. No se puede combinar con `-DskipTests`, porque PIT también se saltea.
+- La cobertura de ramas pasó de 61% a 85,8% con `ReglasDeNegocioTest`. Ese test cubre las validaciones y los caminos alternativos de catálogo, compra, venta, usuarios, órdenes y asistente, y verifica el mensaje de cada rechazo y que no se persista nada. Por eso también elimina mutantes y no solo suma cobertura.
+- De los 39 mutantes no eliminados, 23 sobreviven y 16 caen en código sin cubrir. Los que sobreviven son sobre todo límites de comparaciones (`<` en lugar de `<=`) en `PortfolioServiceBean` (7), `CompraServiceBean` (6) y `VentaServiceBean` (4). Quedan para revisar si sobra tiempo.
+
+### Análisis estático (SonarCloud)
+
+El CI analiza con SonarCloud cada push a `entrega_final`, la rama principal del equipo, usando la cobertura de JaCoCo, y espera el resultado del Quality Gate "Sonar way". Si el gate falla, el CI falla. En las demás ramas el paso se saltea, porque el plan gratuito de SonarCloud solo analiza la rama principal. También se saltea si el repositorio no tiene el secreto `SONAR_TOKEN`.
+
+Alta, una sola vez, por un administrador del repositorio:
+
+1. Entrar a sonarcloud.io con GitHub e importar el repositorio. Las claves esperadas son la organización `e-salman` y el proyecto `E-Salman_Desarrollo-de-Aplicaciones-II`. Si SonarCloud asigna otras, hay que cambiarlas en el `pom.xml`.
+2. En el proyecto, ir a *Administration → Analysis Method* y desactivar *Automatic Analysis*, porque el análisis lo hace el CI. En *Administration → Branches and Pull Requests*, renombrar la rama principal a `entrega_final`.
+3. Generar un token en *My Account → Security* y guardarlo en GitHub, en *Settings → Secrets and variables → Actions*, como `SONAR_TOKEN`.
+
+## Seguridad, ZAP, accesibilidad y carga
+
+Las herramientas se descargan con `scripts\instalar-herramientas-qa.ps1` (o `config\setup-wildfly.ps1 -HerramientasQA`) en `.tools\qa`, con versiones fijas y verificadas por SHA-256: gitleaks 8.30.1, k6 2.4.0, OWASP ZAP 2.17.0 (sin Docker, con el Java 17+ de `JAVA_HOME`) y Lighthouse 13.6.0. Todas las pruebas usan cuentas `qa-...@inversorar.test` creadas por los scripts con contraseñas al azar. Al terminar se borran con `config/mysql-limpiar-cuentas-qa.sql`, que no toca ninguna otra cuenta.
+
+| Prueba | Comando | Meta | Resultado (28/11/2026) |
+|---|---|---|---|
+| Secretos en el historial | `.tools\qa\gitleaks\gitleaks.exe git . --log-opts="--all" --redact` | Ninguno | **Ninguno** en 42 commits de todas las ramas |
+| Seguridad en vivo | `node scripts/pruebas-seguridad.mjs` | Todo correcto | **53 de 53** |
+| OWASP ZAP | `scripts\escaneo-zap.ps1` | Sin alertas High | **0 High, 0 Medium, 0 Low** (2 informativas) |
+| Lighthouse, móvil | ver abajo | Accesibilidad ≥ 90 | **Accesibilidad 100** en login, dashboard, favoritos y simulador |
+| Carga | `scripts\prueba-carga.ps1 -Usuarios 20` | p95 < 500 ms | **p95 40 ms**, p99 71 ms, 0% de errores (7.924 pedidos) |
+
+**Seguridad en vivo** (`scripts/pruebas-seguridad.mjs`):
+- **Autenticación:** 11 endpoints sin sesión responden 401.
+- **JWT:** se rechazan un payload alterado (otra cuenta u otros roles), `alg: none`, otra clave, `exp` vencido, un token malformado, un token válido usado con la sesión de otra cuenta y un token robado sin la cookie de sesión.
+- **BOLA/IDOR:** otra cuenta no puede leer, cancelar, descartar ni reintentar una orden ajena, ni verla al enumerar 20 IDs vecinos. Reusar la `Idempotency-Key` de otra cuenta no devuelve su respuesta.
+- **BFLA:** la app tiene un solo rol (`USUARIO`). Se probaron métodos no expuestos (405), la consola de WildFly sin credenciales (401) y que la simulación de una cuenta no altere la de otra.
+- **Inyecciones:** SQL en la búsqueda, en el ticker y en el ID de la ruta; comodines de `LIKE`; JSON malformado (400 sin stack); un formulario contra un endpoint JSON (415); XSS reflejado; login sin token CSRF (403).
+- **Encabezados de seguridad** y página de error sin datos del servidor.
+- **Fuerza bruta:** con más de 5 intentos de login por minuto para un mismo email, responde 429 con `Retry-After`, y durante el bloqueo ni la contraseña correcta entra.
+
+**Defectos que encontraron estas pruebas, ya corregidos:**
+- Faltaban los encabezados de seguridad. `FiltroEncabezadosSeguridad` agrega:
+  - una CSP con nonce: sin `unsafe-inline` y solo con Chart.js y Google Fonts como orígenes externos;
+  - `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y `Cross-Origin-Opener-Policy`.
+
+  Para la CSP, los scripts inline de las vistas llevan el nonce y los `onclick` del login y del registro pasaron a JavaScript.
+- `%` y `_` en la búsqueda del catálogo funcionaban como comodines de `LIKE` y devolvían todo el catálogo. Ahora se buscan literales.
+- ZAP marcó dos alertas Low. La cookie `JSESSIONID` no tenía `SameSite`: ahora es `Strict` (`WEB-INF/undertow-handlers.conf`). El encabezado `X-Powered-By: JSP/3.1` revelaba la tecnología: lo desactiva `config/wildfly-security.cli`.
+
+**ZAP** corre en modo pasivo (spider y análisis de las respuestas) con la sesión de una cuenta QA, sobre las pantallas y los endpoints GET de la API (`scripts/zap-plan.yaml`). No se corre el escaneo activo, porque enviaría formularios (registro, compras) con datos basura a la base.
+
+**Lighthouse** (perfil móvil):
+
+```powershell
+node .tools\qa\lighthouse\node_modules\lighthouse\cli\index.js http://127.0.0.1:8080/inversorar/login --view
+```
+
+Para las pantallas con login se pasa la cookie que imprime `node scripts/sesion-qa.mjs` con `--extra-headers`.
+
+| Pantalla | Performance | Accesibilidad | Buenas prácticas | SEO |
+|---|---|---|---|---|
+| Login | 92 | 100 | 81 | 90 |
+| Dashboard | 85 | 100 | 81 | 90 |
+| Favoritos | 88 | 100 | 81 | 90 |
+| Simulador | 88 | 100 | 81 | 90 |
+
+- Buenas prácticas baja solo porque el entorno local usa HTTP y no HTTPS.
+- La performance la limita el primer pintado: las fuentes de Google se cargan con `@import` desde el CSS.
+
+**Carga** (`scripts/carga/k6-carga.js`):
+- 20 usuarios virtuales, cada uno con su propia cuenta, porque el límite de pedidos es por usuario.
+- Cada usuario navega a ritmo humano: dashboard, resumen, posiciones, órdenes, búsqueda en el catálogo MySQL de 1.365 instrumentos, historial de precios y simulación.
+- Las etapas son 30 s de subida, 2 min sostenidos y 15 s de bajada, con unos 48 pedidos por segundo.
+- El asistente de IA queda afuera, porque depende del cupo de Gemini.
+
+Historial: en la primera entrega eran 21 pruebas en ComponentesTest y PortfolioSesionTest (`mvn package` con Java 17 y Maven 3.9.9, también en el perfil `demo-init`).
 
 Cobertura: promedio ponderado, vacío, pérdida, Strategy sustituible, consulta por identidad, compra y total, entradas inválidas sin persistencia, simulador aislado y copias defensivas, suma de porcentajes y resolución por principal/rol. Se agregaron casos para separación de monedas, precios de diez decimales y rechazo de compras sin datos suficientes. Estas pruebas no reemplazan las del contenedor.
 

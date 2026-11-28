@@ -29,10 +29,15 @@ public class CatalogoMercadoRepository {
             WHERE LOWER(i.simbolo) LIKE :busqueda OR LOWER(i.nombre) LIKE :busqueda
             ORDER BY i.simbolo, i.exchange, i.id
             """);
-        query.setParameter("busqueda", "%" + busqueda.toLowerCase(java.util.Locale.ROOT) + "%");
+        query.setParameter("busqueda", "%" + escaparLike(busqueda.toLowerCase(java.util.Locale.ROOT)) + "%");
         query.setFirstResult(pagina*cantidad); query.setMaxResults(cantidad);
         List<Object[]> rows=query.getResultList();
         return rows.stream().map(InstrumentoMercado::new).toList();
+    }
+
+    /** Un % o _ escrito por el usuario se busca literal (en MySQL el escape por defecto de LIKE es \). */
+    static String escaparLike(String texto) {
+        return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**

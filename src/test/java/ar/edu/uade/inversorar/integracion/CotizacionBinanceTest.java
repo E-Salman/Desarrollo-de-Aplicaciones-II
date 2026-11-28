@@ -37,7 +37,8 @@ class CotizacionBinanceTest {
 
     @BeforeEach void preparar() throws Exception {
         binance = new ServidorFalso();
-        cotizacion = new CotizacionBinance(binance.url(""), Duration.ofMillis(400), reloj);
+        // 1,5 s: con 400 ms el primer pedido podía fallar en el runner del CI; la prueba de timeout demora 3 s.
+        cotizacion = new CotizacionBinance(binance.url(""), Duration.ofMillis(1500), reloj);
         inyectar(cotizacion, "catalogo", catalogo); inyectar(cotizacion, "configuracion", configuracion);
         when(configuracion.catalogoMysql()).thenReturn(true);
         // El catálogo MySQL fija el último cierre, su moneda y su fecha.

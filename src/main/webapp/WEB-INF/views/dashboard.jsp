@@ -399,7 +399,7 @@
                 </form>
             </dialog>
 
-            <script>
+            <script nonce="<%= request.getAttribute("cspNonce") %>">
                 window.APP_CONTEXT = '<%= request.getContextPath() %>';
             </script>
             <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>

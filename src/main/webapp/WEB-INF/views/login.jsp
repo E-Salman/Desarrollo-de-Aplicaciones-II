@@ -43,7 +43,7 @@
             <button
                 type="button"
                 class="tab"
-                onclick="window.location.href='<%= request.getContextPath() %>/registro'"
+                data-ir="<%= request.getContextPath() %>/registro"
             >
                 Registrarse
             </button>
@@ -147,7 +147,8 @@
     </main>
 
 
-    <script>
+    <script nonce="<%= request.getAttribute("cspNonce") %>">
+        document.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => { window.location.href = b.dataset.ir; }));
 
         const passwordInput =
             document.getElementById("password");
