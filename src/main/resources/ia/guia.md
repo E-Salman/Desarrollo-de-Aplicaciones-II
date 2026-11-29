@@ -66,7 +66,7 @@ menú de usuario, que tiene "Transacciones" (con la cantidad de órdenes pendien
   y no proyecta ganancias.
 - Se elige la "Moneda de referencia" (ARS o USD), el "Capital a distribuir" y el porcentaje para cada tipo. El total
   no puede superar el 100 % y se puede dejar una parte sin asignar.
-- "Aplicar simulación" guarda el plan; "Reiniciar" lo borra. El plan se conserva durante la sesión y se reinicia al
+- "Guardar simulación" guarda el plan; "Reiniciar" lo borra. El plan se conserva durante la sesión y se reinicia al
   cerrar sesión. Cambiar de ARS a USD cambia la referencia, sin convertir el capital.
 
 ## Asistente
