@@ -55,7 +55,7 @@ console.log(`Cuentas QA: ${[...cuentas.values()].map(c => c.email).join(', ')}`)
 // Una compra chica en cada cuenta, para tener órdenes propias y ajenas.
 const btc = JSON.parse((await ana.pedir('/api/catalogo?q=BTCUSDT')).texto).find(i => i.simbolo === 'BTCUSDT' && i.cierre);
 if (!btc) throw new Error('No hay BTCUSDT con precio en el catálogo');
-const hoy = new Date().toISOString().slice(0, 10);
+const hoy = new Date().toLocaleDateString('sv'); // fecha local (aaaa-mm-dd): en UTC, de noche ya es mañana y la app la rechaza
 async function comprar(c, clave = randomUUID()) {
     return c.pedir('/api/compras', { method: 'POST', headers: { 'Idempotency-Key': clave },
         json: { ticker: 'BTCUSDT', cantidad: 0.0001, precioUnitario: btc.cierre, fecha: hoy } });

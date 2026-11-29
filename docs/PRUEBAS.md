@@ -5,19 +5,19 @@ Para el registro/login actual usar [AUTENTICACION.md](AUTENTICACION.md) y
 
 ## Unitarias
 
-`.\mvnw.cmd -Pmysql clean verify`: 193 pruebas JUnit/Mockito sin fallas ni errores (28/11/2026). Las pruebas de IA contra Gemini real no cuentan: se corren a mano (ver [ASISTENTE_IA.md](ASISTENTE_IA.md)).
+`.\mvnw.cmd -Pmysql clean verify`: 216 pruebas JUnit/Mockito, 205 sin fallas ni errores y 11 de IA salteadas (28/11/2026). Las pruebas de IA contra Gemini real no cuentan: se corren a mano (ver [ASISTENTE_IA.md](ASISTENTE_IA.md)).
 
 ### Cobertura y mutación de la capa de negocio
 
 | Métrica | Herramienta | Meta | Resultado (28/11/2026) |
 |---|---|---|---|
-| Cobertura de ramas de `business` | JaCoCo | 70% | **85,8%** (235 de 274 ramas) |
-| Cobertura de líneas de `business` | JaCoCo | — | 89,4% |
+| Cobertura de ramas de `business` | JaCoCo | 70% | **86,9%** (238 de 274 ramas) |
+| Cobertura de líneas de `business` | JaCoCo | 80% | **91,1%** |
 | Mutantes eliminados en `business` | PIT | 60% | **85%** (223 de 262) |
 
 - **JaCoCo:** `.\mvnw.cmd -Pmysql clean verify` genera `target/site/jacoco/index.html`. El CI publica la cobertura por paquete.
 - **PIT:** `.\mvnw.cmd -Pmysql test-compile org.pitest:pitest-maven:mutationCoverage` genera `target/pit-reports/index.html`. Muta las clases de `business` (sin los DTO ni `DatosIniciales`, que solo carga datos de demo) con los tests de ese paquete. Si baja de 60%, el build falla. No se puede combinar con `-DskipTests`, porque PIT también se saltea.
-- La cobertura de ramas pasó de 61% a 85,8% con `ReglasDeNegocioTest`. Ese test cubre las validaciones y los caminos alternativos de catálogo, compra, venta, usuarios, órdenes y asistente, y verifica el mensaje de cada rechazo y que no se persista nada. Por eso también elimina mutantes y no solo suma cobertura.
+- La cobertura de ramas pasó de 61% a 85,8% con `ReglasDeNegocioTest` (86,9% después, con los tests de ganancia realizada). Ese test cubre las validaciones y los caminos alternativos de catálogo, compra, venta, usuarios, órdenes y asistente, y verifica el mensaje de cada rechazo y que no se persista nada. Por eso también elimina mutantes y no solo suma cobertura.
 - De los 39 mutantes no eliminados, 23 sobreviven y 16 caen en código sin cubrir. Los que sobreviven son sobre todo límites de comparaciones (`<` en lugar de `<=`) en `PortfolioServiceBean` (7), `CompraServiceBean` (6) y `VentaServiceBean` (4). Quedan para revisar si sobra tiempo.
 
 ### Análisis estático (SonarCloud)
@@ -41,6 +41,7 @@ Las herramientas se descargan con `scripts\instalar-herramientas-qa.ps1` (o `con
 | OWASP ZAP | `scripts\escaneo-zap.ps1` | Sin alertas High | **0 High, 0 Medium, 0 Low** (2 informativas) |
 | Lighthouse, móvil | ver abajo | Accesibilidad ≥ 90 | **Accesibilidad 100** en login, dashboard, favoritos y simulador |
 | Carga | `scripts\prueba-carga.ps1 -Usuarios 20` | p95 < 500 ms | **p95 40 ms**, p99 71 ms, 0% de errores (7.924 pedidos) |
+| Broker apagado | `scripts\prueba-broker.ps1 -WildflyHome <carpeta>` | Sin pérdida de mensajes | **Sin pérdida:** la orden #62, en la cola durante el apagado, se entregó de nuevo al volver a levantar y quedó COMPLETADA |
 
 **Seguridad en vivo** (`scripts/pruebas-seguridad.mjs`):
 - **Autenticación:** 11 endpoints sin sesión responden 401.

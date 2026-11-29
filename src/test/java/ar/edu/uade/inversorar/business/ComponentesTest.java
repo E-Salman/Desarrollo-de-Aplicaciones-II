@@ -26,6 +26,22 @@ class ComponentesTest {
         igual("2850", r.capitalInvertido); igual("2925", r.patrimonioTotal); igual("75", r.gananciaTotal);
         var p = r.posiciones.get(0); igual("190", p.precioPromedio); igual("15", p.cantidad); igual("2.6316", p.rendimientoPorcentaje);
     }
+    @Test void unaVentaParcialSumaGananciaRealizadaAlCostoPromedio() throws Exception {
+        var ayer = LocalDate.now().minusDays(1);
+        var r = portfolio().consolidar(List.of(new Operacion(cartera, apple, n("10"), n("180"), ayer),
+                new Operacion(cartera, apple, TipoOperacion.VENTA, n("4"), n("200"), LocalDate.now())));
+        // Se venden 4 a 200 con costo promedio 180: 80 realizados. Quedan 6 (1080 invertidos, 1170 a precio 195).
+        igual("80", r.gananciaRealizada); igual("1080", r.capitalInvertido); igual("1170", r.patrimonioTotal);
+        igual("170", r.gananciaTotal);
+        igual("6", r.posiciones.get(0).cantidad); igual("180", r.posiciones.get(0).precioPromedio);
+    }
+    @Test void venderTodoConservaLaGananciaRealizadaSinDejarPosicion() throws Exception {
+        var ayer = LocalDate.now().minusDays(1);
+        var r = portfolio().consolidar(List.of(new Operacion(cartera, apple, n("10"), n("180"), ayer),
+                new Operacion(cartera, apple, TipoOperacion.VENTA, n("10"), n("200"), LocalDate.now())));
+        assertTrue(r.posiciones.isEmpty());
+        igual("0", r.capitalInvertido); igual("200", r.gananciaRealizada); igual("200", r.gananciaTotal);
+    }
     @Test void monedasSinConversionQuedanAfueraDelTotalUsdPeroNoRompenElResumen() throws Exception {
         var eth = new Instrumento("ETH/BTC", "ETHBTC", TipoInstrumento.CRIPTO, n("0.03"));
         eth.actualizarCotizacion(n("0.03"), "BTC", "2026-08-31 00:00:00");

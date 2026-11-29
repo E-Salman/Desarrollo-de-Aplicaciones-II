@@ -5,6 +5,11 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const numero = n => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 10 }).format(n);
   const money = (n, m) => n == null ? "Sin dato" : numero(n) + " " + (m || "(moneda sin identificar)");
+  // La API serializa LocalDate como [año, mes, día] o como "aaaa-mm-dd": se muestra dd/mm/aaaa.
+  const fechaCorta = f => {
+    const [a, m, d] = Array.isArray(f) ? f : String(f ?? "").split("-");
+    return a && m && d ? String(d).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a : "";
+  };
   // =========================
 // DISTRIBUCION PORTFOLIO
 // =========================
@@ -326,7 +331,7 @@ function renderDistribucion(posiciones) {
     if (o.estado === "RECHAZADA" || o.estado === "ERROR") acciones = '<button class="secundario" data-reintentar="' + o.id + '">Enviar de nuevo</button>' +
       '<button class="secundario" data-descartar="' + o.id + '">Eliminar</button>';
     return '<article class="orden"><div><b>#' + o.id + ' · ' + (o.tipo === "VENTA" ? "Venta" : "Compra") + ' de ' + numero(o.cantidad) + ' ' + esc(o.ticker) +
-      '</b><small>' + esc(money(o.total, o.moneda)) + ' · fecha ' + esc(o.fechaOperacion || "") + '</small>' +
+      '</b><small>' + esc(money(o.total, o.moneda)) + ' · fecha ' + esc(fechaCorta(o.fechaOperacion)) + '</small>' +
       (o.motivo ? '<small class="motivo">' + esc(o.motivo) + '</small>' : "") +
       '</div><div class="acciones-orden"><span class="estado estado-' + o.estado.toLowerCase() + '">' + (estados[o.estado] || esc(o.estado)) + '</span>' + acciones + '</div></article>';
   }
@@ -426,7 +431,7 @@ async function iniciar() {
     mysql = (await api("/catalogo/configuracion")).mysql;
 
     $("origen").textContent = mysql
-        ? "Valuación según el último cierre histórico disponible; no son precios en vivo."
+        ? "Valuación con el precio en vivo de Binance cuando está disponible; si no, con el último cierre del catálogo."
         : "Portfolio de demostración";
 
     await Promise.all([

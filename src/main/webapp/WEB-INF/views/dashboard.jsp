@@ -403,7 +403,7 @@
                 window.APP_CONTEXT = '<%= request.getContextPath() %>';
             </script>
             <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
-            <script src="<%= request.getContextPath() %>/assets/dashboard.js?v=20261115-entrega2"></script>
+            <script src="<%= request.getContextPath() %>/assets/dashboard.js?v=20261128-final"></script>
 
         </body>
 

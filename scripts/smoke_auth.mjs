@@ -44,7 +44,7 @@ for (const [c, name] of [[ana, 'ana'], [bruno, 'bruno']]) {
     await c.call('/login', { method: 'POST', data: { ...login, password }, form: true });
     assert.equal((await c.json('/api/portfolio/resumen')).capitalInvertido, 0);
 }
-const compra = { ticker: 'AAPL', cantidad: 10, precioUnitario: 180, fecha: new Date().toISOString().slice(0, 10) };
+const compra = { ticker: 'AAPL', cantidad: 10, precioUnitario: 180, fecha: new Date().toLocaleDateString('sv') }; // fecha local
 assert.equal((await ana.json('/api/compras', { method: 'POST', data: compra, expected: 201 })).capitalInvertido, 1800);
 assert.equal((await bruno.json('/api/portfolio/resumen')).capitalInvertido, 0);
 await ana.call('/api/ventas', { method: 'POST', data: { ...compra, cantidad: 2, precioUnitario: 200 }, expected: 201 });
