@@ -5,11 +5,6 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const numero = n => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 10 }).format(n);
   const money = (n, m) => n == null ? "Sin dato" : numero(n) + " " + (m || "(moneda sin identificar)");
-  // La API serializa LocalDate como [año, mes, día] o como "aaaa-mm-dd": se muestra dd/mm/aaaa.
-  const fechaCorta = f => {
-    const [a, m, d] = Array.isArray(f) ? f : String(f ?? "").split("-");
-    return a && m && d ? String(d).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a : "";
-  };
   // =========================
 // DISTRIBUCION PORTFOLIO
 // =========================
@@ -208,7 +203,7 @@ function renderDistribucion(posiciones) {
       '</small></div><div><b>' + esc(money(p.actual,p.moneda)) + '</b><small class="' + (dec(p.rendimiento) >= 0 ? "positivo" : "negativo") +
       '">' + esc(money(p.rendimiento,p.moneda)) + ' (' + numero(p.rendimientoPorcentaje) + '%)</small></div></article>').join("") : "<p>Aún no hay inversiones.</p>";
   }
-  const tipos = { ACCION: "Acciones", BONO: "Bonos", CEDEAR: "CEDEARs", CRIPTO: "Criptomonedas", MONEDA: "Monedas" };
+  const selectorCompra = window.crearSelectorInstrumentos(seleccionar);
   async function cargarInstrumentos() {
     instrumentos = await api("/instrumentos");
     renderInstrumentos();
@@ -220,29 +215,16 @@ function renderDistribucion(posiciones) {
       return new Set(Array.isArray(datos) ? datos.filter(t => typeof t === "string") : []);
     } catch { return new Set(); }
   }
-  function renderInstrumentos() {
+  function renderInstrumentos(ticker) {
     const tipo = $("tipoInstrumento").value;
     const favoritos = tipo === "FAVORITOS" ? tickersFavoritos() : null;
     const disponibles = instrumentos.filter(i => favoritos ? favoritos.has(i.ticker) : !tipo || i.tipo === tipo);
-    const select = $("instrumento"); select.replaceChildren(new Option("Seleccioná un instrumento…", ""));
-    const grupos = new Map();
-    for (const i of disponibles) {
-      if (!grupos.has(i.tipo)) {
-        const grupo = document.createElement("optgroup"); grupo.label = tipos[i.tipo] || i.tipo;
-        grupos.set(i.tipo, grupo); select.appendChild(grupo);
-      }
-      const disponible = i.cotizacionActual != null && i.moneda != null;
-      const option = new Option(i.nombre + " (" + i.ticker + ")" + (disponible ? "" : " — datos incompletos"), i.ticker);
-      option.disabled = !disponible; grupos.get(i.tipo).appendChild(option);
-    }
-    $("disponibilidadTipo").textContent = disponibles.length ? "" : favoritos
+    const mensajeVacio = favoritos
       ? "Todavía no marcaste favoritos. Se agregan desde la pantalla Favoritos."
       : "Todavía no hay instrumentos de este tipo cargados.";
-    select.disabled = !disponibles.length;
-    seleccionar();
+    selectorCompra.actualizar(disponibles, mensajeVacio, ticker);
   }
-  function seleccionar() {
-    const i = instrumentos.find(x => x.ticker === $("instrumento").value);
+  function seleccionar(i) {
     $("ticker").value = i?.ticker || ""; $("precio").value = i?.cotizacionActual ?? "";
     moneda = i?.moneda || ""; $("monedaCompra").textContent = moneda;
     $("referenciaPrecio").textContent = i?.fechaCotizacion ? "Referencia: último cierre disponible (" + i.fechaCotizacion + "). Podés ingresar el precio de tu compra en " + moneda + "." : "Ingresá el precio de tu compra.";
@@ -254,7 +236,7 @@ function renderDistribucion(posiciones) {
     const hoy = new Date(); $("fecha").value = new Date(hoy.getTime() - hoy.getTimezoneOffset()*60000).toISOString().slice(0,10);
     $("fecha").max = $("fecha").value; $("error").textContent = "";
     $("tipoInstrumento").value = instrumentos.find(i => i.ticker === ticker)?.tipo || "";
-    renderInstrumentos(); $("instrumento").value = ticker; seleccionar(); modal.showModal();
+    renderInstrumentos(ticker); modal.showModal();
   }
   async function cargarCatalogo() {
     $("catalogoError").textContent = "";
@@ -277,7 +259,7 @@ function renderDistribucion(posiciones) {
       const ticker = filas[comprar.dataset.comprar].simbolo;
       $("catalogoPanel").close();
       $("tipoInstrumento").value = instrumentos.find(i => i.ticker === ticker)?.tipo || "";
-      renderInstrumentos(); $("instrumento").value = ticker; seleccionar(); return;
+      renderInstrumentos(ticker); return;
     }
     const historial = e.target.closest("[data-historial]"); if (!historial) return;
     const i = filas[historial.dataset.historial];
@@ -294,15 +276,16 @@ function renderDistribucion(posiciones) {
   $("anterior").onclick = () => { if (pagina > 0) { pagina--; cargarCatalogo(); } };
   $("siguiente").onclick = () => { pagina++; cargarCatalogo(); };
   $("cerrarHistorial").onclick = () => $("historial").close();
-  $("instrumento").onchange = seleccionar;
-  $("tipoInstrumento").onchange = renderInstrumentos;
+  $("tipoInstrumento").onchange = () => renderInstrumentos();
   ["cantidad", "precio"].forEach(id => $(id).addEventListener("input", actualizarTotal));
   $("abrirModal").onclick = () => abrirCompra();
   $("abrirCatalogo").onclick = () => { $("catalogoPanel").showModal(); cargarCatalogo(); };
   $("cerrarCatalogo").onclick = () => $("catalogoPanel").close();
   $("cerrarModal").onclick = () => modal.close();
   $("formCompra").onsubmit = async e => {
-    e.preventDefault(); const boton = $("guardarCompra"); boton.disabled = true; $("error").textContent = "";
+    e.preventDefault();
+    if (!$("ticker").value) return;
+    const boton = $("guardarCompra"); boton.disabled = true; $("error").textContent = "";
     try {
       const r = await enviarOperacion("/compras", { ticker: $("ticker").value, cantidad: $("cantidad").value, precioUnitario: $("precio").value, fecha: $("fecha").value });
       modal.close(); await ordenRegistrada(r);
@@ -310,96 +293,10 @@ function renderDistribucion(posiciones) {
     finally { boton.disabled = false; }
   };
 
-  // ---- Órdenes por mensajería: 202 = la orden quedó en la cola y se ejecuta después ----
-  const estados = { PENDIENTE: "Pendiente", COMPLETADA: "Completada", RECHAZADA: "Rechazada", ERROR: "Error técnico", CANCELADA: "Cancelada", DESCARTADA: "Eliminada" };
-  const vistas = { pendientes: "PENDIENTE", completadas: "COMPLETADA", rechazadas: "RECHAZADA,ERROR" };
-  const vacias = { pendientes: "No tenés órdenes pendientes.", completadas: "Todavía no hay órdenes completadas.", rechazadas: "No tenés órdenes rechazadas." };
-  let vistaOrdenes = "pendientes", sondeo = null, sondeosRestantes = 0, pendientes = new Set();
-  const transacciones = $("transacciones");
   async function ordenRegistrada(r) {
-    if (r.status !== 202) { renderResumen(r.body); return; }
-    const o = r.body;
-    avisar("Orden #" + o.id + " de " + (o.tipo === "VENTA" ? "venta" : "compra") + " enviada: queda pendiente hasta que se ejecute. La podés seguir en Transacciones.");
-    seguirPendientes([o.id]); await actualizarContadores();
+    if (r.status === 202) await window.transacciones.registrar(r.body);
+    else renderResumen(r.body);
   }
-  function avisar(texto) { $("avisoOrden").textContent = texto; $("avisoOrden").hidden = false; }
-  function resultadoOrden(o) {
-    const orden = "Orden #" + o.id + " de " + (o.tipo === "VENTA" ? "venta" : "compra");
-    if (o.estado === "COMPLETADA") return orden + " completada: ya está en tu portfolio.";
-    if (o.estado === "CANCELADA" || o.estado === "DESCARTADA") return orden + " " + estados[o.estado].toLowerCase() + ".";
-    const motivo = (o.motivo || "").replace(/^Rechazada por el mercado:\s*/i, "").replace(/\.+$/, "");
-    return orden + (o.estado === "RECHAZADA" ? " rechazada por el mercado" : " con error técnico") + (motivo ? ": " + motivo : "") +
-      ". La podés enviar de nuevo desde Transacciones.";
-  }
-  function filaOrden(o) {
-    let acciones = "";
-    if (o.estado === "PENDIENTE") acciones = '<button class="secundario" data-cancelar="' + o.id + '">Cancelar</button>';
-    if (o.estado === "RECHAZADA" || o.estado === "ERROR") acciones = '<button class="secundario" data-reintentar="' + o.id + '">Enviar de nuevo</button>' +
-      '<button class="secundario" data-descartar="' + o.id + '">Eliminar</button>';
-    return '<article class="orden"><div><b>#' + o.id + ' · ' + (o.tipo === "VENTA" ? "Venta" : "Compra") + ' de ' + numero(o.cantidad) + ' ' + esc(o.ticker) +
-      '</b><small>' + esc(money(o.total, o.moneda)) + ' · fecha ' + esc(fechaCorta(o.fechaOperacion)) + '</small>' +
-      (o.motivo ? '<small class="motivo">' + esc(o.motivo) + '</small>' : "") +
-      '</div><div class="acciones-orden"><span class="estado estado-' + o.estado.toLowerCase() + '">' + (estados[o.estado] || esc(o.estado)) + '</span>' + acciones + '</div></article>';
-  }
-  async function cargarVista() {
-    const lista = await api("/ordenes?estado=" + encodeURIComponent(vistas[vistaOrdenes]) + "&limite=50");
-    $("ordenes").innerHTML = lista.length ? lista.map(filaOrden).join("") : "<p>" + vacias[vistaOrdenes] + "</p>";
-  }
-  function contador(id, n) { $(id).textContent = n; $(id).hidden = !n; }
-  // Contadores del botón y de las pestañas. Devuelve las pendientes.
-  async function actualizarContadores() {
-    const [pend, rech] = await Promise.all([api("/ordenes?estado=PENDIENTE&limite=100"), api("/ordenes?estado=" + encodeURIComponent("RECHAZADA,ERROR") + "&limite=100")]);
-    contador("cantidadPendientes", pend.length); contador("contadorPendientes", pend.length); contador("contadorRechazadas", rech.length);
-    return pend;
-  }
-  // Consulta cada 3 s mientras haya órdenes pendientes (hasta 2 minutos); al terminar alguna, refresca el portfolio.
-  function seguirPendientes(ids) {
-    ids.forEach(id => pendientes.add(id)); sondeosRestantes = 40;
-    if (!sondeo && pendientes.size) sondeo = setInterval(sondear, 3000);
-  }
-  async function sondear() {
-    try {
-      const siguen = new Set((await actualizarContadores()).map(o => o.id));
-      const terminadas = [...pendientes].filter(id => !siguen.has(id));
-      pendientes = siguen;
-      if (terminadas.length) renderResumen(await api("/portfolio/resumen"));
-      // El aviso de "orden enviada" se reemplaza por el resultado, para que no quede diciendo "pendiente".
-      for (const id of terminadas) avisar(resultadoOrden(await api("/ordenes/" + id)));
-      if (transacciones.open) await cargarVista();
-    } catch (e) { /* un sondeo fallido no corta los siguientes */ }
-    if (!pendientes.size || --sondeosRestantes <= 0) { clearInterval(sondeo); sondeo = null; }
-  }
-  function mostrarVista(vista) {
-    vistaOrdenes = vista; $("errorOrdenes").textContent = "";
-    for (const tab of transacciones.querySelectorAll("[data-vista]")) {
-      tab.classList.toggle("activa", tab.dataset.vista === vista); tab.setAttribute("aria-selected", tab.dataset.vista === vista);
-    }
-    $("ordenes").innerHTML = "<p>Cargando…</p>";
-    cargarVista().catch(e => { $("errorOrdenes").textContent = e.message; });
-  }
-  for (const tab of transacciones.querySelectorAll("[data-vista]")) tab.onclick = () => mostrarVista(tab.dataset.vista);
-  // Al abrir, lo primero que se ve son las pendientes.
-  $("abrirTransacciones").onclick = e => {
-    e.currentTarget.closest("details")?.removeAttribute("open"); // cierra el menú de usuario
-    transacciones.showModal(); mostrarVista("pendientes"); actualizarContadores().catch(() => {});
-  };
-  $("cerrarTransacciones").onclick = () => transacciones.close();
-  $("ordenes").onclick = async e => {
-    const boton = e.target.closest("[data-cancelar], [data-reintentar], [data-descartar]"); if (!boton) return;
-    const { cancelar, reintentar, descartar } = boton.dataset;
-    if (cancelar && !confirm("¿Cancelar la orden #" + cancelar + "? No se va a ejecutar.")) return;
-    if (descartar && !confirm("¿Eliminar la orden #" + descartar + " de la lista?")) return;
-    boton.disabled = true; $("errorOrdenes").textContent = "";
-    try {
-      if (cancelar) { await api("/ordenes/" + cancelar + "/cancelar", { method: "POST" }); avisar("Orden #" + cancelar + " cancelada."); }
-      if (reintentar) {
-        await api("/ordenes/" + reintentar + "/reintentar", { method: "POST" });
-        avisar("Orden #" + reintentar + " enviada de nuevo: queda pendiente hasta que se ejecute."); seguirPendientes([Number(reintentar)]);
-      }
-      if (descartar) { await api("/ordenes/" + descartar + "/descartar", { method: "POST" }); avisar("Orden #" + descartar + " eliminada de la lista."); }
-      await Promise.all([cargarVista(), actualizarContadores()]);
-    } catch (err) { $("errorOrdenes").textContent = err.message; boton.disabled = false; }
-  };
 
   function cargarSelectVenta() {
     $("instrumentoVenta").innerHTML = '<option value="">Seleccioná un instrumento…</option>' +
@@ -436,7 +333,7 @@ function renderDistribucion(posiciones) {
 
 async function iniciar() {
 
-    mysql = (await api("/catalogo/configuracion")).mysql;
+    mysql = (await window.transacciones.configuracion).mysql;
 
     $("origen").textContent = mysql
         ? "Valuación con el último precio de cada instrumento, que se actualiza mientras su mercado está abierto."
@@ -450,21 +347,10 @@ async function iniciar() {
     $("abrirCatalogo").hidden = !mysql;
     $("abrirModal").disabled = false;
     $("abrirModalVenta").disabled = false;
-    if (mysql) {
-      $("abrirTransacciones").hidden = false;
-      const abrirHistorial = () => {
-        if (location.hash !== "#transacciones") return;
-        if (!transacciones.open) transacciones.showModal();
-        mostrarVista("completadas");
-      };
-      window.addEventListener("hashchange", abrirHistorial);
-      transacciones.addEventListener("close", () => {
-        if (location.hash === "#transacciones") history.replaceState(null, "", location.pathname + location.search);
-      });
-      abrirHistorial();
-      seguirPendientes((await actualizarContadores()).map(o => o.id));
-    }
   }
+  window.addEventListener("ordenes:actualizadas", () => {
+    api("/portfolio/resumen").then(renderResumen).catch(() => {});
+  });
   iniciar().catch(e => { $("posiciones").textContent = e.message; });
 })();
 

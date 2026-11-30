@@ -22,7 +22,7 @@ se puede seguir simulando. No se agregaron tipos que el negocio no admite.
 2. Distribuir de 0 a 100 por ciento entre los tipos, con hasta cuatro decimales.
 3. La vista previa muestra importes y capital sin asignar; una suma mayor a 100
    bloquea la aplicación del plan. Cero y una distribución parcial son válidos.
-4. Aplicar simulación conserva el plan completo en la conversación Portfolio de
+4. Guardar simulación conserva el plan completo en la conversación Portfolio de
    la sesión. Recargar o navegar conserva lo aplicado; los cambios sin aplicar
    son solamente una vista previa.
 5. Reiniciar elimina solo el plan de esa sesión. Cerrar sesión lo descarta.

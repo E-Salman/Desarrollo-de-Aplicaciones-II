@@ -45,3 +45,7 @@ Mvn & move war - Copy.bat
 Mvn & move war.bat
 Run Wildfly.bat
 __pycache__/
+DB cargar precios BONOS - CEDEAR.py
+DB cargar precios NASDAQ.py
+DB Importar BONOS - CEDEAR.py
+sin_datos.txt

@@ -36,7 +36,9 @@ button {
 
 header {
     height: 50px;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 8px;
     align-items: center;
     padding: 0 18px;
     border-bottom: 1px solid var(--border);
@@ -69,12 +71,11 @@ header {
    BOTONES DE NAVEGACION
    ========================= */
 
-nav {
+.app-nav {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    flex: 1;
     min-width: 0;
     color: var(--muted);
     font-size: 12px;
@@ -118,7 +119,7 @@ nav {
    ========================= */
 
 .header-derecha {
-    flex: 0 0 auto;
+    justify-self: end;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -448,6 +449,69 @@ input[readonly] {
     color: #a5b0c2;
 }
 
+.selector-instrumentos {
+    position: relative;
+}
+
+.selector-instrumentos input[role="combobox"] {
+    padding-right: 28px;
+}
+
+.selector-instrumentos input::placeholder {
+    color: var(--text);
+    opacity: 1;
+}
+
+.selector-instrumentos::after {
+    position: absolute;
+    top: 50%;
+    right: 13px;
+    width: 6px;
+    height: 6px;
+    border: solid var(--muted);
+    border-width: 0 1px 1px 0;
+    transform: translateY(-75%) rotate(45deg);
+    pointer-events: none;
+    content: "";
+}
+
+.opciones-instrumentos {
+    position: absolute;
+    z-index: 1;
+    inset: calc(100% + 3px) 0 auto;
+    max-height: min(240px, 38vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+.grupo-instrumentos,
+.opciones-instrumentos [role="option"] {
+    padding: 6px 10px;
+}
+
+.grupo-instrumentos {
+    color: var(--muted);
+    font-weight: 700;
+}
+
+.opciones-instrumentos [aria-disabled="false"] {
+    cursor: pointer;
+}
+
+.opciones-instrumentos [aria-disabled="false"]:hover,
+.opciones-instrumentos .activa {
+    background: var(--surface);
+}
+
+.opciones-instrumentos [aria-disabled="true"] {
+    color: var(--muted);
+}
+
 .dos {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -601,7 +665,7 @@ button:disabled {
     float: right;
 }
 
-#disponibilidadTipo:empty {
+#disponibilidadInstrumentoCompra:empty {
     display: none;
 }
 
@@ -823,18 +887,22 @@ button:disabled {
 /* =========================
    RESPONSIVE
    ========================= */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
     header {
         height: auto;
-        flex-wrap: wrap;
+        grid-template-columns: auto minmax(0, 1fr);
         padding: 8px 12px;
         gap: 8px;
     }
     .app-nav {
+        grid-column: 1 / -1;
         order: 3;
-        flex: 1 0 100%;
-        justify-content: flex-start;
+        justify-content: safe center;
         overflow-x: auto;
+    }
+    .header-derecha {
+        justify-content: flex-end;
+        flex-wrap: wrap;
     }
 }
 

@@ -11,7 +11,7 @@
 
             <title>InversorAR</title>
 
-            <link rel="stylesheet" href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261115-nav">
+            <link rel="stylesheet" href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261129-selector-compra">
         </head>
 
         <body>
@@ -74,36 +74,6 @@
                 </section>
 
             </main>
-
-
-            <!-- =========================
-     TRANSACCIONES (órdenes por mensajería); se abre desde el menú de usuario
-     ========================= -->
-
-            <dialog id="transacciones" class="panel transacciones" aria-labelledby="tituloTransacciones">
-
-                <div class="modalTitulo">
-                    <h2 id="tituloTransacciones">Transacciones</h2>
-                    <button type="button" id="cerrarTransacciones" class="cerrar" aria-label="Cerrar transacciones">×</button>
-                </div>
-
-                <div class="pestanias" role="tablist" aria-label="Estado de las órdenes">
-                    <button type="button" class="pestania" role="tab" data-vista="pendientes">
-                        Pendientes <span id="contadorPendientes" class="contador contador-pendientes" hidden></span>
-                    </button>
-                    <button type="button" class="pestania" role="tab" data-vista="completadas">Completadas</button>
-                    <button type="button" class="pestania" role="tab" data-vista="rechazadas">
-                        Rechazadas <span id="contadorRechazadas" class="contador" hidden></span>
-                    </button>
-                </div>
-
-                <div id="ordenes" class="ordenes">
-                    <p>Cargando…</p>
-                </div>
-
-                <p id="errorOrdenes" class="error" role="alert"></p>
-
-            </dialog>
 
 
             <!-- =========================
@@ -290,19 +260,7 @@
                     </label>
 
 
-                    <label>
-                        Instrumento
-
-                        <select id="instrumento" required>
-                            <option value="">
-                                Seleccioná un instrumento…
-                            </option>
-                        </select>
-
-                    </label>
-
-
-                    <p id="disponibilidadTipo" class="sub" role="status"></p>
+                    <jsp:include page="/WEB-INF/jspf/selectorInstrumentos.jsp" />
 
 
                     <button type="button" id="abrirCatalogo" class="enlace" hidden>
@@ -403,7 +361,7 @@
                 window.APP_CONTEXT = '<%= request.getContextPath() %>';
             </script>
             <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
-            <script src="<%= request.getContextPath() %>/assets/dashboard.js?v=20261130-precios"></script>
+            <script src="<%= request.getContextPath() %>/assets/dashboard.js?v=20261130-merge-zoe" defer></script>
 
         </body>
 

@@ -18,20 +18,12 @@
     const modalVenta = $("modalVentaCompartido");
 
     if (!modalCompra || !modalVenta) return;
-
+    const selectorCompra = window.crearSelectorInstrumentos(seleccionarCompra);
     let instrumentos = [];
     let posiciones = [];
 
     let monedaCompra = "";
     let monedaVenta = "";
-
-    const tipos = {
-        ACCION: "Acciones",
-        BONO: "Bonos",
-        CEDEAR: "CEDEARs",
-        CRIPTO: "Criptomonedas",
-        MONEDA: "Monedas"
-    };
 
     const numero = n =>
         new Intl.NumberFormat("es-AR", {
@@ -120,6 +112,7 @@
 
         instrumentos = await api("/instrumentos");
 
+        $("tipoCompraCompartido").disabled = false;
         renderInstrumentos();
     }
 
@@ -137,63 +130,13 @@
     // =========================
 
     function renderInstrumentos() {
-
         const tipo = $("tipoCompraCompartido").value;
-
-        // "Favoritos": los tickers marcados en la pantalla Favoritos (guardados en el navegador).
-        const favoritos = tipo === "FAVORITOS"
-            ? tickersFavoritos()
-            : null;
-
-        const disponibles = instrumentos.filter(i =>
-            favoritos
-                ? favoritos.has(i.ticker)
-                : !tipo || i.tipo === tipo
-        );
-
-        const select = $("instrumentoCompraCompartido");
-
-        select.replaceChildren(
-            new Option("Seleccioná un instrumento...", "")
-        );
-
-        const grupos = new Map();
-
-        for (const i of disponibles) {
-
-            if (!grupos.has(i.tipo)) {
-
-                const grupo = document.createElement("optgroup");
-
-                grupo.label = tipos[i.tipo] || i.tipo;
-
-                grupos.set(i.tipo, grupo);
-                select.appendChild(grupo);
-            }
-
-            const disponible =
-                i.cotizacionActual != null &&
-                i.moneda != null;
-
-            const opcion = new Option(
-                i.nombre + " (" + i.ticker + ")" +
-                (disponible ? "" : " - Datos incompletos"),
-                i.ticker
-            );
-
-            opcion.disabled = !disponible;
-
-            grupos.get(i.tipo).appendChild(opcion);
-        }
-
-        $("disponibilidadCompraCompartida").textContent =
-            disponibles.length
-                ? ""
-                : favoritos
-                    ? "Todavía no marcaste favoritos. Se agregan desde la pantalla Favoritos."
-                    : "No hay instrumentos de este tipo.";
-
-        seleccionarCompra();
+        const favoritos = tipo === "FAVORITOS" ? tickersFavoritos() : null;
+        const disponibles = instrumentos.filter(i => favoritos ? favoritos.has(i.ticker) : !tipo || i.tipo === tipo);
+        const mensajeVacio = favoritos
+            ? "Todavía no marcaste favoritos. Se agregan desde la pantalla Favoritos."
+            : "No hay instrumentos de este tipo.";
+        selectorCompra.actualizar(disponibles, mensajeVacio);
     }
 
     function tickersFavoritos() {
@@ -214,15 +157,7 @@
         }
     }
 
-    function seleccionarCompra() {
-
-        const ticker =
-            $("instrumentoCompraCompartido").value;
-
-        const instrumento = instrumentos.find(i =>
-            i.ticker === ticker
-        );
-
+    function seleccionarCompra(instrumento) {
         $("tickerCompraCompartido").value =
             instrumento?.ticker || "";
 
@@ -271,12 +206,8 @@
         $("fechaCompraCompartida").max = fechaHoy();
 
         $("tipoCompraCompartido").value = "";
-
-        $("instrumentoCompraCompartido").replaceChildren(
-            new Option("Cargando instrumentos...", "")
-        );
-
-        $("guardarCompraCompartida").disabled = true;
+        $("tipoCompraCompartido").disabled = true;
+        selectorCompra.actualizar([], "Cargando instrumentos…", "");
 
         modalCompra.showModal();
 
@@ -294,6 +225,7 @@
     async function guardarCompra(e) {
 
         e.preventDefault();
+        if (!$("tickerCompraCompartido").value) return;
 
         const boton = $("guardarCompraCompartida");
 
@@ -559,9 +491,6 @@
 
     $("tipoCompraCompartido").onchange =
         renderInstrumentos;
-
-    $("instrumentoCompraCompartido").onchange =
-        seleccionarCompra;
 
     $("instrumentoVentaCompartido").onchange =
         seleccionarVenta;
