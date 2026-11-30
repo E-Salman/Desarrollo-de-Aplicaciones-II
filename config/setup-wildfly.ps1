@@ -9,7 +9,8 @@
     (docs/MYSQL.md). Maven no hace falta: se usa el Maven Wrapper (mvnw.cmd).
     Se ejecuta desde el repositorio (config\setup-wildfly.ps1), con F5 en PowerShell ISE o por consola.
     Pasos: driver MySQL (lo instala si falta), propiedades JDBC, datasource, seguridad, colas,
-    compilación y despliegue.
+    compilación, despliegue y simulador del mercado legado (lo abre en otra ventana si no está corriendo;
+    -SinMercado para no abrirlo).
     Driver: si WildFly no tiene el módulo com.mysql, usa -DriverJar, o busca mysql-connector-j*.jar
     en standalone\deployments y en el repositorio de Maven (.m2), o lo descarga de Maven Central
     verificando su SHA-1.
@@ -35,6 +36,7 @@ param(
     [switch]$CambiarPassword,
     [string]$DriverJar,       # ruta a un mysql-connector-j*.jar, si no se quiere buscar ni descargar
     [switch]$SinCompilar,
+    [switch]$SinMercado,      # no abre el simulador del mercado legado (por defecto se abre si no está corriendo)
     [switch]$HerramientasQA   # además baja gitleaks, k6, ZAP y Lighthouse (scripts\instalar-herramientas-qa.ps1)
 )
 $DriverVersion = "8.4.0"
@@ -338,6 +340,29 @@ if ((HashDesplegado) -eq $hashWar -and (EstadoDespliegue) -match '"OK"') {
     }
     if (-not $listo) { Falla "El despliegue no terminó a tiempo. Ver el log en $WildflyHome\standalone\log\server.log" }
     Ok "inversorar.war desplegado"
+}
+
+# ---------------------------------------------------------------------------
+# Simulador del mercado legado (SOAP, puerto 8090): sin él, las órdenes terminan en ERROR tras los reintentos.
+# Se abre en una ventana propia para que se vea cada orden que recibe; si ya está corriendo, no se toca.
+if ($SinMercado) {
+    Paso "Simulador del mercado omitido (-SinMercado)"
+} else {
+    Paso "Simulador del mercado legado (SOAP)"
+    if (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue) {
+        Ok "Ya estaba corriendo en http://localhost:8090/mercado"
+    } else {
+        $iniciarMercado = Join-Path $repo "legado\iniciar-mercado.ps1"
+        Start-Process -FilePath "powershell.exe" -WorkingDirectory $repo `
+            -ArgumentList "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$iniciarMercado`""
+        $mercadoArriba = $false
+        for ($i = 0; $i -lt 20 -and -not $mercadoArriba; $i++) {
+            Start-Sleep -Seconds 1
+            $mercadoArriba = [bool](Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue)
+        }
+        if ($mercadoArriba) { Ok "Abierto en otra ventana: http://localhost:8090/mercado (cerrar esa ventana lo apaga)" }
+        else { Write-Host "    AVISO: el simulador no respondió en 20 s. Revisar su ventana (suele ser JAVA_HOME apuntando a un Java viejo)." -ForegroundColor Yellow }
+    }
 }
 
 if ($HerramientasQA) {
