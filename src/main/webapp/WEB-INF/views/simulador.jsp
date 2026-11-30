@@ -14,8 +14,8 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulador - InversorAR</title>
 <link rel="stylesheet" href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261129-selector-compra">
-<link rel="stylesheet" href="<%= request.getContextPath() %>/assets/simulador.css?v=2">
-<script defer src="<%= request.getContextPath() %>/assets/simulador.js?v=2"></script>
+<link rel="stylesheet" href="<%= request.getContextPath() %>/assets/simulador.css?v=3">
+<script defer src="<%= request.getContextPath() %>/assets/simulador.js?v=3"></script>
 </head>
 <body>
 <jsp:include page="/WEB-INF/jspf/navbar.jsp" />
@@ -31,7 +31,9 @@
  <label for="sim-<%= tipo.name() %>"><%= icono(tipo) %> &nbsp;<%= nombre(tipo) %></label>
  <input class="sim-number" id="sim-<%= tipo.name() %>" type="number" min="0" max="100" step="0.0001" required value="0" aria-label="Porcentaje de <%= nombre(tipo) %>">
  <input class="sim-slider" type="range" min="0" max="100" step="0.0001" value="0" aria-label="Distribución de <%= nombre(tipo) %>">
- <span class="sim-unit">%</span><output class="sim-amount">—</output><small class="sim-catalogo" hidden></small>
+ <span class="sim-unit">%</span>
+ <button type="button" class="sim-resto" title="Asignar a <%= nombre(tipo) %> el porcentaje que queda sin asignar" aria-label="Asignar a <%= nombre(tipo) %> el porcentaje que queda sin asignar">Resto</button>
+ <output class="sim-amount">—</output><small class="sim-catalogo" hidden></small>
  </div>
  <% } %>
  </div></section>

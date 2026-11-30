@@ -103,6 +103,8 @@
             slider.style.setProperty('--fill', `${slider.value}%`);
             sum += value;
         });
+        // "Resto" no tiene sentido cuando ya está asignado el 100 %.
+        rows.forEach(row => { row.querySelector('.sim-resto').disabled = sum >= 99.999999; });
         const badge = $('sim-allocation');
         const complete = Math.abs(sum - 100) < 0.000001;
         badge.textContent = `${Number(sum.toFixed(4))}%${complete ? ' ✓' : ''}`;
@@ -112,6 +114,23 @@
     rows.forEach(row => {
         row.querySelector('.sim-slider').addEventListener('input', event => {
             row.querySelector('.sim-number').value = event.target.value;
+        });
+        // Asigna a esta fila todo lo que queda sin asignar: 100 % menos lo que suman las demás.
+        // Usa la misma aritmética exacta que el resto del simulador (enteros con cuatro decimales).
+        row.querySelector('.sim-resto').addEventListener('click', () => {
+            let otras;
+            try {
+                otras = rows.filter(r => r !== row).reduce((suma, r) => suma + parse(r.querySelector('.sim-number').value, 4), 0n);
+            } catch (error) {
+                message(error.message, true);
+                return;
+            }
+            const resto = otras >= limit ? 0n : limit - otras;
+            const decimales = (resto % 10000n).toString().padStart(4, '0').replace(/0+$/, '');
+            const campo = row.querySelector('.sim-number');
+            campo.value = (resto / 10000n).toString() + (decimales ? '.' + decimales : '');
+            campo.dispatchEvent(new Event('input', { bubbles: true }));  // recalcula la vista previa
+            campo.focus();
         });
     });
     const renderProjection = plan => {

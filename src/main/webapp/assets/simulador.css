@@ -15,7 +15,7 @@
 #sim-allocation { color:var(--sim-muted); background:#20242b; border-radius:20px; padding:3px 9px; font-size:12px; }
 #sim-allocation.complete { background:#103226; color:var(--sim-green); }
 #sim-allocation.over { color:#ff929a; background:#392027; }
-.sim-type { --row-color:#94a3b8; display:grid; grid-template-columns:100px minmax(50px,1fr) 68px 18px minmax(100px,auto); grid-template-areas:'name slider number unit amount'; align-items:center; gap:12px; min-height:38px; font-size:14px; }
+.sim-type { --row-color:#94a3b8; display:grid; grid-template-columns:100px minmax(50px,1fr) 68px 18px 58px minmax(100px,auto); grid-template-areas:'name slider number unit resto amount'; align-items:center; gap:12px; min-height:38px; font-size:14px; }
 .sim-type[data-tipo=ACCION] { --row-color:#00dc80; order:1; }
 .sim-type[data-tipo=CRIPTO] { --row-color:#7764ef; order:2; }
 .sim-type[data-tipo=BONO] { --row-color:#f5a318; order:3; }
@@ -26,6 +26,8 @@
 .sim-type label { grid-area:name; }
 .sim-main .sim-number { grid-area:number; width:100%; padding:5px 6px !important; font:12px 'DM Mono',monospace !important; border-radius:8px !important; background:#1b1e25 !important; }
 .sim-unit { grid-area:unit; color:var(--sim-muted); font-size:12px; }
+.sim-resto { grid-area:resto; padding:5px 0; border-radius:8px; border:1px solid var(--sim-border); background:#1b1e25; color:var(--row-color); font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; }
+.sim-resto:hover:not(:disabled) { border-color:var(--row-color); }
 .sim-amount { grid-area:amount; text-align:right; color:#a4b6cc; font:12px 'DM Mono',monospace; overflow-wrap:anywhere; }
 .sim-slider { grid-area:slider; appearance:none; -webkit-appearance:none; width:100%; height:4px; margin:0; border:0; padding:0; border-radius:8px; background:linear-gradient(to right,var(--row-color) 0 var(--fill,0%),#555961 var(--fill,0%) 100%); cursor:pointer; }
 .sim-slider::-webkit-slider-thumb { appearance:none; width:15px; height:15px; border-radius:50%; background:var(--row-color); border:0; }
@@ -55,4 +57,4 @@
 .sim-invalid .sim-cards,.sim-invalid .sim-table-wrap { opacity:.35; }
 .sim-leave { width:min(460px,calc(100vw - 32px)); background:#121418; color:inherit; border:1px solid var(--sim-border); border-radius:12px; padding:24px; }
 .sim-leave::backdrop { background:#000a; }
-@media(max-width:700px) { .sim-main { padding:24px 16px; } .sim-cards { grid-template-columns:1fr; } .sim-type { grid-template-columns:80px minmax(40px,1fr) 60px 12px; grid-template-areas:'name slider number unit' 'amount amount amount amount'; gap:8px; margin-bottom:10px; } .sim-panel { padding:15px; } }
+@media(max-width:700px) { .sim-main { padding:24px 16px; } .sim-cards { grid-template-columns:1fr; } .sim-type { grid-template-columns:80px minmax(40px,1fr) 60px 12px; grid-template-areas:'name slider number unit' 'resto amount amount amount'; gap:8px; margin-bottom:10px; } .sim-panel { padding:15px; } }
