@@ -14,7 +14,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulador - InversorAR</title>
 <link rel="stylesheet" href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261129-selector-compra">
-<link rel="stylesheet" href="<%= request.getContextPath() %>/assets/simulador.css?v=3">
+<link rel="stylesheet" href="<%= request.getContextPath() %>/assets/simulador.css?v=4">
 <script defer src="<%= request.getContextPath() %>/assets/simulador.js?v=3"></script>
 </head>
 <body>

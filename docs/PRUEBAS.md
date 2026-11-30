@@ -34,13 +34,13 @@ Alta, una sola vez, por un administrador del repositorio:
 
 Las herramientas se descargan con `scripts\instalar-herramientas-qa.ps1` (o `config\setup-wildfly.ps1 -HerramientasQA`) en `.tools\qa`, con versiones fijas y verificadas por SHA-256: gitleaks 8.30.1, k6 2.4.0, OWASP ZAP 2.17.0 (sin Docker, con el Java 17+ de `JAVA_HOME`) y Lighthouse 13.6.0. Todas las pruebas usan cuentas `qa-...@inversorar.test` creadas por los scripts con contraseñas al azar. Al terminar se borran con `config/mysql-limpiar-cuentas-qa.sql`, que no toca ninguna otra cuenta.
 
-| Prueba | Comando | Meta | Resultado (28/11/2026) |
+| Prueba | Comando | Meta | Resultado (regresión del 30/11/2026) |
 |---|---|---|---|
-| Secretos en el historial | `.tools\qa\gitleaks\gitleaks.exe git . --log-opts="--all" --redact` | Ninguno | **Ninguno** en 42 commits de todas las ramas |
+| Secretos en el historial | `.tools\qa\gitleaks\gitleaks.exe git . --log-opts="--all" --redact` | Ninguno | **Ninguno** en 52 commits de todas las ramas |
 | Seguridad en vivo | `node scripts/pruebas-seguridad.mjs` | Todo correcto | **53 de 53** |
 | OWASP ZAP | `scripts\escaneo-zap.ps1` | Sin alertas High | **0 High, 0 Medium, 0 Low** (2 informativas) |
 | Lighthouse, móvil | ver abajo | Accesibilidad ≥ 90 | **Accesibilidad 100** en login, dashboard, favoritos y simulador |
-| Carga | `scripts\prueba-carga.ps1 -Usuarios 20` | p95 < 500 ms | **p95 40 ms**, p99 71 ms, 0% de errores (7.924 pedidos) |
+| Carga | `scripts\prueba-carga.ps1 -Usuarios 20` | p95 < 500 ms | **p95 55 ms**, p99 79 ms, 0% de errores (7.812 pedidos; el 28/11, con el catálogo de 1.365 instrumentos, p95 40 ms) |
 | Broker apagado | `scripts\prueba-broker.ps1 -WildflyHome <carpeta>` | Sin pérdida de mensajes | **Sin pérdida:** la orden #62, en la cola durante el apagado, se entregó de nuevo al volver a levantar y quedó COMPLETADA |
 
 **Seguridad en vivo** (`scripts/pruebas-seguridad.mjs`):
@@ -74,9 +74,9 @@ Para las pantallas con login se pasa la cookie que imprime `node scripts/sesion-
 | Pantalla | Performance | Accesibilidad | Buenas prácticas | SEO |
 |---|---|---|---|---|
 | Login | 92 | 100 | 81 | 90 |
-| Dashboard | 85 | 100 | 81 | 90 |
-| Favoritos | 88 | 100 | 81 | 90 |
-| Simulador | 88 | 100 | 81 | 90 |
+| Dashboard | 76 | 100 | 81 | 90 |
+| Favoritos | 87 | 100 | 81 | 90 |
+| Simulador | 87 | 100 | 81 | 90 |
 
 - Buenas prácticas baja solo porque el entorno local usa HTTP y no HTTPS.
 - La performance la limita el primer pintado: las fuentes de Google se cargan con `@import` desde el CSS.

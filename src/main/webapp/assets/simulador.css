@@ -26,8 +26,10 @@
 .sim-type label { grid-area:name; }
 .sim-main .sim-number { grid-area:number; width:100%; padding:5px 6px !important; font:12px 'DM Mono',monospace !important; border-radius:8px !important; background:#1b1e25 !important; }
 .sim-unit { grid-area:unit; color:var(--sim-muted); font-size:12px; }
-.sim-resto { grid-area:resto; padding:5px 0; border-radius:8px; border:1px solid var(--sim-border); background:#1b1e25; color:var(--row-color); font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; }
-.sim-resto:hover:not(:disabled) { border-color:var(--row-color); }
+/* Texto claro para el contraste (WCAG AA); el color del tipo va en el borde. */
+.sim-resto { grid-area:resto; padding:5px 0; border-radius:8px; border:1px solid var(--row-color); background:#1b1e25; color:#e6e8ee; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; }
+.sim-resto:hover:not(:disabled) { background:#262a33; }
+.sim-resto:disabled { border-color:var(--sim-border); }
 .sim-amount { grid-area:amount; text-align:right; color:#a4b6cc; font:12px 'DM Mono',monospace; overflow-wrap:anywhere; }
 .sim-slider { grid-area:slider; appearance:none; -webkit-appearance:none; width:100%; height:4px; margin:0; border:0; padding:0; border-radius:8px; background:linear-gradient(to right,var(--row-color) 0 var(--fill,0%),#555961 var(--fill,0%) 100%); cursor:pointer; }
 .sim-slider::-webkit-slider-thumb { appearance:none; width:15px; height:15px; border-radius:50%; background:var(--row-color); border:0; }
