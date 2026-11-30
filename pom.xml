@@ -15,24 +15,89 @@
         <db.schema.action>none</db.schema.action>
         <catalogo.mysql>false</catalogo.mysql>
         <db.mapping.file>META-INF/orm-default.xml</db.mapping.file>
+        <!-- SonarCloud: el análisis lo corre el CI (ver .github/workflows/ci.yml) con el secreto SONAR_TOKEN. -->
+        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
+        <sonar.organization>e-salman</sonar.organization>
+        <sonar.projectKey>E-Salman_Desarrollo-de-Aplicaciones-II</sonar.projectKey>
+        <sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- El JS de las pantallas no tiene tests unitarios (se prueba en el navegador: scripts de puppeteer,
+             Lighthouse y pruebas en vivo). Sonar lo sigue analizando por bugs, seguridad y duplicación;
+             solo queda fuera de la métrica de cobertura, que mide el código Java. -->
+        <sonar.coverage.exclusions>src/main/webapp/**</sonar.coverage.exclusions>
     </properties>
 
     <dependencies>
+        <dependency><groupId>com.auth0</groupId><artifactId>java-jwt</artifactId><version>4.5.2</version></dependency>
         <dependency>
             <groupId>jakarta.platform</groupId>
-            <artifactId>jakarta.jakartaee-web-api</artifactId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
             <version>10.0.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope></dependency>
         <dependency><groupId>org.mockito</groupId><artifactId>mockito-core</artifactId><version>5.15.2</version><scope>test</scope></dependency>
+        <!-- Implementación de JSON-B para los tests; en WildFly la provee el servidor. -->
+        <dependency><groupId>org.eclipse</groupId><artifactId>yasson</artifactId><version>3.0.3</version><scope>test</scope></dependency>
+        <dependency><groupId>org.eclipse.parsson</groupId><artifactId>parsson</artifactId><version>1.1.5</version><scope>test</scope></dependency>
     </dependencies>
 
     <build>
         <resources><resource><directory>src/main/resources</directory><filtering>true</filtering></resource></resources>
         <finalName>inversorar</finalName>
         <plugins>
+            <!-- Corta el build con un mensaje claro si el JDK o Maven no alcanzan (usar ./mvnw). -->
+            <plugin>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>versiones-minimas</id>
+                        <goals><goal>enforce</goal></goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[17,)</version>
+                                    <message>InversorAR necesita JDK 17 o superior. Apuntar JAVA_HOME a un JDK 17/21.</message>
+                                </requireJavaVersion>
+                                <requireMavenVersion>
+                                    <version>[3.9,)</version>
+                                    <message>Usar el Maven Wrapper: ./mvnw (o .\mvnw.cmd en Windows).</message>
+                                </requireMavenVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin>
+            <!-- Cobertura: "mvnw verify" genera target/site/jacoco/index.html y jacoco.xml (los usa el CI). -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.13</version>
+                <executions>
+                    <execution><id>preparar-agente</id><goals><goal>prepare-agent</goal></goals></execution>
+                    <execution><id>reporte</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
+                </executions>
+            </plugin>
+            <!-- Mutación: "mvnw -Pmysql test-compile org.pitest:pitest-maven:mutationCoverage"
+                 deja el reporte en target/pit-reports/index.html. Corta si la mutación de negocio baja de 60%. -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.17.0</version>
+                <dependencies>
+                    <dependency><groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.1</version></dependency>
+                </dependencies>
+                <configuration>
+                    <targetClasses><param>ar.edu.uade.inversorar.business.*</param></targetClasses>
+                    <targetTests><param>ar.edu.uade.inversorar.business.*</param></targetTests>
+                    <excludedClasses><param>ar.edu.uade.inversorar.business.dto.*</param><param>ar.edu.uade.inversorar.business.DatosIniciales</param></excludedClasses>
+                    <mutationThreshold>60</mutationThreshold>
+                    <outputFormats><param>HTML</param><param>XML</param></outputFormats>
+                    <timestampedReports>false</timestampedReports>
+                    <threads>4</threads>
+                </configuration>
+            </plugin>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>

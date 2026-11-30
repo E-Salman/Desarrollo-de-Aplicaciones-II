@@ -36,7 +36,9 @@ button {
 
 header {
     height: 50px;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 8px;
     align-items: center;
     padding: 0 18px;
     border-bottom: 1px solid var(--border);
@@ -51,7 +53,7 @@ header {
     font-weight: 700;
 }
 
-.brand span {
+.brand-icon {
     display: inline-grid;
     place-items: center;
     width: 21px;
@@ -62,16 +64,54 @@ header {
     border-radius: 5px;
 }
 
-
 /* NAVEGACION */
 
-nav {
-    flex: 1;
-    text-align: center;
+
+/* =========================
+   BOTONES DE NAVEGACION
+   ========================= */
+
+.app-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
     color: var(--muted);
     font-size: 12px;
     white-space: nowrap;
 }
+
+.nav-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 12px;
+    border-radius: 5px;
+    color: var(--muted);
+    background: transparent;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav-button:hover {
+    background: var(--surface2);
+    color: var(--text);
+}
+
+.nav-button.active {
+    background: var(--accent);
+    color: #001c0e;
+    font-weight: 700;
+}
+
+.nav-button.active:hover {
+    filter: brightness(0.95);
+}
+
+
 
 
 /* =========================
@@ -79,7 +119,7 @@ nav {
    ========================= */
 
 .header-derecha {
-    flex: 0 0 auto;
+    justify-self: end;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -90,7 +130,8 @@ nav {
    BOTON COMPRAR
    ========================= */
 
-#abrirModal {
+#abrirModal,
+#abrirModalVenta {
     position: static;
     display: inline-flex;
     align-items: center;
@@ -107,7 +148,8 @@ nav {
     white-space: nowrap;
 }
 
-#abrirModal:hover {
+#abrirModal:hover,
+#abrirModalVenta:hover {
     filter: brightness(0.95);
 }
 
@@ -120,7 +162,7 @@ nav {
     position: relative;
     display: block;
     flex: 0 0 42px;
-    width: 42px;
+    width: auto; padding: 0 10px;
     height: 34px;
     margin: 0;
     padding: 0;
@@ -149,7 +191,7 @@ nav {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 42px;
+    width: auto; padding: 0 10px;
     height: 34px;
     margin: 0;
     padding: 0;
@@ -184,7 +226,7 @@ nav {
 
 .usuario-dropdown {
     position: absolute;
-    top: 42px;
+    top: calc(100% + 6px);
     right: 0;
     width: 170px;
     padding: 5px;
@@ -221,6 +263,15 @@ nav {
 
 .usuario-dropdown .cerrar-sesion {
     color: var(--danger);
+    text-align: left;
+    border: 0;
+    cursor: pointer;
+}
+
+/* El formulario de "Cerrar sesión" no lleva el relleno de los formularios de los modales. */
+.usuario-dropdown form {
+    margin: 0;
+    padding: 0;
 }
 
 
@@ -287,7 +338,7 @@ small {
     letter-spacing: 1px;
 }
 
-strong {
+.metricas strong {
     display: block;
     margin-top: 6px;
     font: 600 18px 'DM Mono', monospace;
@@ -398,6 +449,69 @@ input[readonly] {
     color: #a5b0c2;
 }
 
+.selector-instrumentos {
+    position: relative;
+}
+
+.selector-instrumentos input[role="combobox"] {
+    padding-right: 28px;
+}
+
+.selector-instrumentos input::placeholder {
+    color: var(--text);
+    opacity: 1;
+}
+
+.selector-instrumentos::after {
+    position: absolute;
+    top: 50%;
+    right: 13px;
+    width: 6px;
+    height: 6px;
+    border: solid var(--muted);
+    border-width: 0 1px 1px 0;
+    transform: translateY(-75%) rotate(45deg);
+    pointer-events: none;
+    content: "";
+}
+
+.opciones-instrumentos {
+    position: absolute;
+    z-index: 1;
+    inset: calc(100% + 3px) 0 auto;
+    max-height: min(240px, 38vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+.grupo-instrumentos,
+.opciones-instrumentos [role="option"] {
+    padding: 6px 10px;
+}
+
+.grupo-instrumentos {
+    color: var(--muted);
+    font-weight: 700;
+}
+
+.opciones-instrumentos [aria-disabled="false"] {
+    cursor: pointer;
+}
+
+.opciones-instrumentos [aria-disabled="false"]:hover,
+.opciones-instrumentos .activa {
+    background: var(--surface);
+}
+
+.opciones-instrumentos [aria-disabled="true"] {
+    color: var(--muted);
+}
+
 .dos {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -433,7 +547,7 @@ input[readonly] {
     max-height: 85vh;
 }
 
-.catalogo > .modalTitulo {
+.catalogo>.modalTitulo {
     margin: 0;
     padding: 14px;
     border-bottom: 1px solid var(--border);
@@ -547,18 +661,248 @@ button:disabled {
     font-size: 10px;
 }
 
-#disponibilidadTipo:empty {
+#venderTodo {
+    float: right;
+}
+
+#disponibilidadInstrumentoCompra:empty {
     display: none;
+}
+
+
+/* Header */
+.app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 64px;
+    height: auto;
+    padding: 10px 24px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Navigation container */
+.app-header .app-nav {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+/* Actual navigation buttons */
+.app-header .app-nav button.nav-button {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 38px;
+    padding: 0 16px;
+    margin: 0;
+
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+
+    color: var(--muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+
+    cursor: pointer;
+    transition: background 0.15s ease,
+                color 0.15s ease,
+                border-color 0.15s ease;
+}
+
+.app-header .app-nav button.nav-button:hover {
+    background: var(--surface2);
+    color: var(--text);
+}
+
+.app-header .app-nav button.nav-button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #001c0e;
+    font-weight: 700;
+}
+
+.app-header .app-nav button.nav-button.active:hover {
+    filter: brightness(0.95);
+}
+
+/* =========================
+   ÓRDENES (mensajería)
+   ========================= */
+
+/* Opción "Transacciones" del menú de usuario, con el contador de pendientes a la derecha. */
+.usuario-dropdown #abrirTransacciones {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    border: 0;
+    cursor: pointer;
+}
+
+.usuario-dropdown #abrirTransacciones[hidden] {
+    display: none;
+}
+
+#transacciones {
+    width: min(720px, calc(100vw - 32px));
+    max-height: 85vh;
+}
+
+.transacciones > .modalTitulo {
+    margin: 0;
+    padding: 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.transacciones h2 {
+    padding: 0;
+    border: 0;
+}
+
+.pestanias {
+    display: flex;
+    gap: 6px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.pestania {
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 11px;
+}
+
+.pestania.activa {
+    background: var(--surface2);
+    color: var(--text);
+}
+
+.contador {
+    display: inline-block;
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: var(--danger);
+    color: var(--bg);
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.contador-pendientes {
+    background: #f2b84b;
+}
+
+.contador[hidden] {
+    display: none;
+}
+
+.aviso-orden {
+    margin: 0 0 14px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface2);
+    font-size: 12px;
+}
+
+.ordenes {
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.ordenes p {
+    padding: 14px;
+    color: var(--muted);
+}
+
+.orden {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.orden:last-child {
+    border-bottom: 0;
+}
+
+.orden b {
+    display: block;
+}
+
+.orden .motivo {
+    color: var(--danger);
+}
+
+.acciones-orden {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.estado {
+    padding: 3px 8px;
+    border-radius: 10px;
+    border: 1px solid currentColor;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+.estado-pendiente { color: #f2b84b; }
+.estado-completada { color: var(--accent); }
+.estado-rechazada,
+.estado-error { color: var(--danger); }
+.estado-cancelada,
+.estado-descartada { color: var(--muted); }
+
+#errorOrdenes {
+    padding: 0 14px;
 }
 
 
 /* =========================
    RESPONSIVE
    ========================= */
-
-@media (max-width: 800px) {
-    nav {
-        display: none;
+@media (max-width: 1100px) {
+    header {
+        height: auto;
+        grid-template-columns: auto minmax(0, 1fr);
+        padding: 8px 12px;
+        gap: 8px;
+    }
+    .app-nav {
+        grid-column: 1 / -1;
+        order: 3;
+        justify-content: safe center;
+        overflow-x: auto;
+    }
+    .header-derecha {
+        justify-content: flex-end;
+        flex-wrap: wrap;
     }
 }
 
@@ -569,5 +913,98 @@ button:disabled {
 
     .metricas {
         grid-template-columns: 1fr;
+    }
+
+    .orden {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .acciones-orden {
+        justify-content: flex-start;
+    }
+}
+
+a.nav-button,
+a.nav-button:visited {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+a.nav-button:hover {
+    background: var(--surface2);
+    color: var(--text);
+}
+
+a.nav-button.active,
+a.nav-button.active:visited {
+    background: var(--accent);
+    color: #001c0e;
+    font-weight: 700;
+}
+/* =========================
+   DISTRIBUCION PORTFOLIO
+   ========================= */
+
+.distribucion-panel {
+    margin-bottom: 16px;
+}
+
+.distribucion-contenido {
+    padding: 20px;
+}
+
+.grafico-contenedor {
+    position: relative;
+    width: 190px;
+    height: 190px;
+    margin: 0 auto 22px;
+}
+
+.distribucion-leyenda {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.distribucion-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+}
+
+.distribucion-nombre {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+}
+
+.distribucion-color {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.distribucion-porcentaje {
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.distribucion-vacia {
+    padding: 12px 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+@media (max-width: 650px) {
+    .grafico-contenedor {
+        width: 165px;
+        height: 165px;
     }
 }

@@ -1,5 +1,7 @@
 # InversorAR — Compra, Venta y Portfolio de Instrumentos
 
+La [guía de segunda entrega parcial](docs/ENTREGA_2.md) reúne los requisitos del 16/11, las pruebas, los ADR y el guion de exposición.
+
 Componentes Jakarta EE 10 implementados en capas: **Compra** y **Venta** (EJB `@Stateless`) registran operaciones; **Portfolio** (EJB `@Stateful`, uno por sesión HTTP vía `PortfolioSesion`) las consolida y además conserva una planificación/simulación de distribución de capital mientras dura la sesión. Un perfil opcional de **MySQL** reemplaza el catálogo de demostración por un catálogo real con precios históricos y agrega el registro transaccional de órdenes de compra.
 
 ## Documentación
@@ -9,6 +11,9 @@ Componentes Jakarta EE 10 implementados en capas: **Compra** y **Venta** (EJB `@
 - [Requisitos y checklist](docs/REQUISITOS.md)
 - [Funcionamiento de la venta](docs/VENTA.md)
 - [Documento técnico](docs/TECNICO.md) (el PDF en `docs/TECNICO.pdf` quedó desactualizado; no se lo considera vigente)
+- [API REST: Problem Details, Idempotency-Key, ETag y 429](docs/API_REST.md)
+- [Integraciones externas: SOAP con el mercado legado, precios por REST con el actualizador, timeout y fallback](docs/INTEGRACIONES_EXTERNAS.md)
+- [Asistente de IA: gateway, Gemini, reglas, fallback y pruebas de IA](docs/ASISTENTE_IA.md)
 - [Integración con Login, BD y otras ramas](docs/INTEGRACION.md)
 - [Esquema MySQL completo](docs/MYSQL_ESQUEMA.md) y [configuración/pruebas MySQL](docs/MYSQL.md)
 - [Pruebas y demo](docs/PRUEBAS.md)
@@ -61,21 +66,97 @@ Estructura completa para el equipo: [diccionario de las 11 tablas y sus relacion
 
 ## Ejecutar
 
-Requiere JDK 17, Maven 3.9 y WildFly compatible con Jakarta EE 10. Verificación realizada con WildFly 30.0.1.Final.
+### Build con un solo comando
+
+Requiere solo JDK 17 o superior (`JAVA_HOME` apuntando a ese JDK). Maven **no** hace falta instalarlo: el repositorio incluye el Maven Wrapper, que la primera vez descarga Maven 3.9.16 (versión fijada en `.mvn/wrapper/maven-wrapper.properties`) a `~/.m2/wrapper`. Compila, corre los tests y genera `target/inversorar.war`:
 
 ```powershell
-mvn test
-mvn package
+.\mvnw.cmd -Pmysql clean verify
+```
+
+En Linux/Mac o en CI: `./mvnw -Pmysql clean verify`. Sin `-Pmysql` se genera la variante de desarrollo con H2. Si el JDK o Maven no alcanzan, `maven-enforcer-plugin` corta el build con un mensaje claro.
+
+### Levantar la aplicación
+
+Requisitos previos, que se instalan una sola vez y a mano: JDK 17+, WildFly 41 descomprimido fuera de OneDrive y MySQL 8 con la base preparada. La base **no** la crea ningún script automático: se importa el dump del equipo (fuera de Git) y se aplican los scripts de `config/` en este orden, según [MySQL](docs/MYSQL.md):
+
+1. `mysql-compras.sql`
+2. `mysql-ordenes.sql`
+3. `mysql-vincular-ordenes.sql`
+4. `mysql-ordenes-estado.sql`
+
+Solo `mysql-compras.sql` y `mysql-ordenes-estado.sql` se pueden repetir; los otros dos se ejecutan una única vez. Con la base lista, un solo comando configura WildFly, compila y despliega (si WildFly no está corriendo, lo abre en otra ventana en modo full):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File config\setup-wildfly.ps1
+```
+
+Detalle de lo que hace el script en [WildFly con mensajería](#wildfly-con-mensajería-perfil-mysql). Después: `http://localhost:8080/inversorar/dashboard`.
+
+Las órdenes se ejecutan contra el **mercado legado (SOAP)**, un simulador que corre aparte. Hay que levantarlo en otra consola y dejarlo abierto; sin él, las órdenes terminan en ERROR tras los reintentos:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File legado\iniciar-mercado.ps1
+```
+
+Los precios del portfolio salen de MySQL: el último precio de cada instrumento, que mantiene al día el actualizador de abajo. Detalle, modos de falla para la demo y por qué se simula el legado: [integraciones externas](docs/INTEGRACIONES_EXTERNAS.md).
+
+#### Actualizar precios en MySQL
+
+`scripts/actualizar_en_vivo.py` mantiene al día la tabla `precios` mientras cada mercado está abierto. Se deja corriendo en otra consola:
+
+| Mercado | Fuente | Frecuencia | Horario |
+|---|---|---|---|
+| Acciones de NASDAQ | API de NASDAQ (un pedido para todas) | 5 min | Lun-Vie 9:30-16:00 de Nueva York, sin feriados ni cierres tempranos |
+| ETFs que NASDAQ no publica | Yahoo Finance (opcional, `pip install yfinance pandas`) | 15 min | Igual que NASDAQ |
+| CEDEARs y bonos | data912 (BYMA) | 5 min | Lun-Vie 11-17 de Buenos Aires, sin feriados (API de ArgentinaDatos, con lista de respaldo) |
+| Cripto | Binance, vela del día de a 100 pares | 60 s | 24/7 |
+
+Al arrancar completa la moneda de cotización que falte (`config/mysql-monedas-instrumentos.sql`): USD para acciones, ARS para CEDEARs y bonos. Sin ella, la app no deja comprar esos instrumentos.
+
+```powershell
+pip install mysql-connector-python requests tzdata
+# En la MISMA consola donde se corre el script (cada consola tiene sus propias variables). La contraseña no se ve al escribirla.
+$s = Read-Host "Contraseña de MySQL" -AsSecureString; $env:DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+python scripts\actualizar_en_vivo.py --probar          # prueba las fuentes sin tocar la base
+python scripts\actualizar_en_vivo.py                   # deja todo actualizándose
+```
+DB_HOST, DB_PORT, DB_USER y DB_NAME tienen valores por defecto (localhost, 3306, root e instrumentos).
+
+### Variante H2 (desarrollo)
+
+Verificación original realizada con WildFly 30.0.1.Final.
+
+```powershell
+.\mvnw.cmd test
+.\mvnw.cmd package
 ```
 
 El WAR normal **no crea ni borra tablas**. Para una instalación nueva de demostración, con H2 ExampleDS vacío y aislado:
 
 ```powershell
-mvn -Pdemo-init package
+.\mvnw.cmd -Pdemo-init package
 Copy-Item target/inversorar.war "$env:WILDFLY_HOME/standalone/deployments/"
 ```
 
 Antes de desplegar, ejecutar `bin/jboss-cli.bat --connect --file=config/wildfly-security.cli` desde el repositorio. Luego abrir `/inversorar/registro` y crear una cuenta; `/dashboard` lleva al formulario de login. El principal y el rol `USUARIO` se establecen mediante Jakarta Security contra la BD. Ver [configuración y migración](docs/AUTENTICACION.md). Se requiere HTTPS fuera de localhost.
+
+### WildFly con mensajería (perfil MySQL)
+
+La mensajería asincrónica usa el broker ActiveMQ Artemis embebido en WildFly, que solo está en `standalone-full.xml`; el proyecto compila contra `jakarta.jakartaee-api` (plataforma completa, no Web Profile). Cada `standalone*.xml` tiene su propia configuración, así que lo hecho sobre `standalone.xml` no se hereda. Verificado con WildFly 41.0.1.Final, JDK 21 y MySQL 8.0.
+
+Requisitos: MySQL con la base preparada (ver [MySQL](docs/MYSQL.md)) y WildFly fuera de OneDrive. El driver Connector/J no hace falta instalarlo: si WildFly no tiene el módulo `com.mysql`, el script lo crea con un `.jar` que encuentre en `standalone/deployments` o en `.m2`, o lo descarga de Maven Central verificando su SHA-1 (`-DriverJar` permite indicar uno propio). También se puede ejecutar con F5 desde PowerShell ISE abriendo `config\setup-wildfly.ps1` del repositorio: si no recibe la carpeta de WildFly, la pregunta.
+
+1. (Opcional: si se saltea, el script del paso 2 abre WildFly en otra ventana.) Arrancar WildFly con **doble clic en `config\iniciar-wildfly.bat`** y dejar esa ventana abierta (Ctrl+C lo detiene). Siempre usa `standalone-full.xml`, avisa si ya hay un WildFly corriendo (y ofrece cerrarlo) y la primera vez pregunta la carpeta de WildFly y la recuerda (`%APPDATA%\InversorAR\wildfly-home.txt`; acepta también la carpeta que la contiene). `-CambiarCarpeta` la vuelve a preguntar. Equivale a `bin/standalone.bat -c standalone-full.xml`.
+2. Desde la carpeta del repositorio, ejecutar el script de puesta en marcha (pide la contraseña de MySQL oculta la primera vez; si ya se usó `iniciar-wildfly.bat`, toma la carpeta recordada y `-WildflyHome` no hace falta):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File config\setup-wildfly.ps1 -WildflyHome C:\ruta\a\wildfly
+```
+
+El script carga las propiedades `inversorar.jdbc.url`, `inversorar.jdbc.user` e `inversorar.jdbc.password` (solo en la configuración local de WildFly, nunca en Git), ejecuta `config/mysql-driver.cli`, `config/mysql-datasource.cli`, `config/wildfly-security.cli` y `config/wildfly-messaging.cli`, compila con `-Pmysql` y despliega el WAR, verificando cada paso. Se puede repetir sin duplicar nada. La primera vez pregunta servidor, puerto, base de datos y usuario de MySQL (Enter acepta lo sugerido: `127.0.0.1`, `3306`, `instrumentos`, `root`); después conserva lo cargado. Opciones: `-Servidor`, `-Puerto`, `-BaseDatos`, `-Usuario` para indicarlos sin preguntar, `-CambiarConexion` para volver a cargarlos, `-CambiarPassword`, `-JdbcUrl` (URL completa, avanzado) y `-SinCompilar`. Si se prefiere hacerlo a mano, son esos mismos scripts `.cli` en ese orden, con `jboss-cli.bat --connect --file=...`.
+
+`wildfly-messaging.cli` crea la cola `ordenes` (`java:/jms/queue/ordenes`) y `DLQ.ordenes`: tras 3 entregas fallidas, con 5 s de espera, el mensaje pasa a la DLQ. Las colas y su cantidad de mensajes se ven en la consola de administración (`http://127.0.0.1:9990`, Runtime → Messaging), que requiere un usuario de administración creado con `bin/add-user.bat`.
 
 El perfil `demo-init` usa `create`, solo para una BD vacía. No es una migración ni debe desplegarse sobre datos del equipo. H2 ExampleDS es una demostración en memoria; MySQL se prepara mediante `mvn -Pmysql package` y un datasource externo. Ver [integración y BD](docs/INTEGRACION.md).
 

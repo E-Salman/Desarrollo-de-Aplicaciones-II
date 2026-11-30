@@ -7,4 +7,6 @@ end-if
 if (outcome != success) of /subsystem=ejb3/application-security-domain=InversorAR:read-resource
     /subsystem=ejb3/application-security-domain=InversorAR:add(security-domain=ApplicationDomain)
 end-if
+# Sin el encabezado "X-Powered-By: JSP/3.1", que revela la tecnología del servidor (alerta de ZAP).
+/subsystem=undertow/servlet-container=default/setting=jsp:write-attribute(name=x-powered-by,value=false)
 reload
