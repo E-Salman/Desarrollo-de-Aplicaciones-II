@@ -13,7 +13,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulador - InversorAR</title>
-<link rel="stylesheet" href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261115-nav">
+<link rel="stylesheet" href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261129-selector-compra">
 <link rel="stylesheet" href="<%= request.getContextPath() %>/assets/simulador.css?v=2">
 <script defer src="<%= request.getContextPath() %>/assets/simulador.js?v=2"></script>
 </head>

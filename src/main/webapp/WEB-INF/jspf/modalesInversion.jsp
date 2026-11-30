@@ -38,17 +38,7 @@
             </select>
         </label>
 
-        <label>
-            Instrumento
-
-            <select id="instrumentoCompraCompartido" required>
-                <option value="">
-                    Cargando instrumentos...
-                </option>
-            </select>
-        </label>
-
-        <p class="sub" id="disponibilidadCompraCompartida"></p>
+        <jsp:include page="/WEB-INF/jspf/selectorInstrumentos.jsp" />
 
         <div class="dos">
 
@@ -242,5 +232,5 @@
 </dialog>
 
 <script defer
-        src="<%= request.getContextPath() %>/assets/operaciones.js?v=20261019-favoritos">
+        src="<%= request.getContextPath() %>/assets/operaciones.js?v=20261129-selector-compra">
 </script>

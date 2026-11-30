@@ -19,9 +19,8 @@
 
         String[][] items = {
             {"dashboard", "/dashboard", "Dashboard"},
-            {"portfolio", "/dashboard#mis-inversiones", "Portfolio"},
             {"favoritos", "/favoritos", "Favoritos"},
-            {"history", "/dashboard#transacciones", "Historial"},
+            {"history", null, "Historial"},
             {"simulator", "/simulador", "Simulador"}
         };
     %>
@@ -37,11 +36,16 @@
                 : "nav-button";
         %>
 
-            <a class="<%= clase %>"
-               href="<%= ctx + item[1] %>"
-               <%= activo ? "aria-current=\"page\"" : "" %>>
-                <%= item[2] %>
-            </a>
+            <% if (item[1] == null) { %>
+                <button type="button" id="abrirHistorialOrdenes" class="nav-button"
+                        aria-haspopup="dialog" aria-controls="transacciones"><%= item[2] %></button>
+            <% } else { %>
+                <a class="<%= clase %>"
+                   href="<%= ctx + item[1] %>"
+                   <%= activo ? "aria-current=\"page\"" : "" %>>
+                    <%= item[2] %>
+                </a>
+            <% } %>
 
         <% } %>
 
@@ -70,7 +74,7 @@
 
             <div class="usuario-dropdown">
 
-                <%-- Lo muestra dashboard.js cuando las órdenes van por mensajería (perfil MySQL). --%>
+                <%-- Disponible cuando las órdenes van por mensajería (perfil MySQL). --%>
                 <button type="button" id="abrirTransacciones" class="menu-opcion" hidden>
                     Transacciones <span id="cantidadPendientes" class="contador contador-pendientes" hidden></span>
                 </button>
@@ -90,6 +94,7 @@
 </header>
 
 <jsp:include page="/WEB-INF/jspf/asistente.jsp" />
+<jsp:include page="/WEB-INF/jspf/transacciones.jsp" />
 
 <% if (!"dashboard".equals(activePage)) { %>
 
