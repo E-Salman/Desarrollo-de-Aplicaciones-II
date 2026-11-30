@@ -85,7 +85,7 @@ Requisitos previos, que se instalan una sola vez y a mano: JDK 17+, WildFly 41 d
 3. `mysql-vincular-ordenes.sql`
 4. `mysql-ordenes-estado.sql`
 
-Solo `mysql-compras.sql` y `mysql-ordenes-estado.sql` se pueden repetir; los otros dos se ejecutan una única vez. Con la base lista, un solo comando configura WildFly, compila y despliega (si WildFly no está corriendo, lo abre en otra ventana en modo full):
+Solo `mysql-compras.sql` y `mysql-ordenes-estado.sql` se pueden repetir; los otros dos se ejecutan una única vez. Con la base lista, un solo comando configura WildFly, compila y despliega (si WildFly no está corriendo, lo arranca en segundo plano en modo full, y abre el simulador del mercado en otra ventana):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File config\setup-wildfly.ps1
@@ -93,7 +93,7 @@ powershell -ExecutionPolicy Bypass -File config\setup-wildfly.ps1
 
 Detalle de lo que hace el script en [WildFly con mensajería](#wildfly-con-mensajería-perfil-mysql). Después: `http://localhost:8080/inversorar/dashboard`.
 
-Las órdenes se ejecutan contra el **mercado legado (SOAP)**, un simulador que corre aparte. Hay que levantarlo en otra consola y dejarlo abierto; sin él, las órdenes terminan en ERROR tras los reintentos:
+Las órdenes se ejecutan contra el **mercado legado (SOAP)**, un simulador que corre aparte. `setup-wildfly.ps1` lo abre solo en otra ventana si no está corriendo (con `-SinMercado` no lo abre); esa ventana hay que dejarla abierta, porque sin el simulador las órdenes terminan en ERROR tras los reintentos. Para abrirlo a mano:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File legado\iniciar-mercado.ps1
