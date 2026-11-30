@@ -20,6 +20,10 @@
         <sonar.organization>e-salman</sonar.organization>
         <sonar.projectKey>E-Salman_Desarrollo-de-Aplicaciones-II</sonar.projectKey>
         <sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- El JS de las pantallas no tiene tests unitarios (se prueba en el navegador: scripts de puppeteer,
+             Lighthouse y pruebas en vivo). Sonar lo sigue analizando por bugs, seguridad y duplicación;
+             solo queda fuera de la métrica de cobertura, que mide el código Java. -->
+        <sonar.coverage.exclusions>src/main/webapp/**</sonar.coverage.exclusions>
     </properties>
 
     <dependencies>
