@@ -5,7 +5,7 @@ Para el registro/login actual usar [AUTENTICACION.md](AUTENTICACION.md) y
 
 ## Unitarias
 
-`.\mvnw.cmd -Pmysql clean verify`: 216 pruebas JUnit/Mockito, 205 sin fallas ni errores y 11 de IA salteadas (28/11/2026). Las pruebas de IA contra Gemini real no cuentan: se corren a mano (ver [ASISTENTE_IA.md](ASISTENTE_IA.md)).
+`.\mvnw.cmd -Pmysql clean verify`: 207 pruebas JUnit/Mockito, 196 sin fallas ni errores y 11 de IA salteadas (30/11/2026). Las pruebas de IA contra Gemini real no cuentan: se corren a mano (ver [ASISTENTE_IA.md](ASISTENTE_IA.md)).
 
 ### Cobertura y mutación de la capa de negocio
 

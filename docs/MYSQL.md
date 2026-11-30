@@ -58,7 +58,7 @@ Ejemplo de compra: `{"ticker":"BTCUSDT","cantidad":"0.002","precioUnitario":"700
 
 Cada posición expone `moneda` y `fechaCotizacion`. `totalesPorMoneda` agrupa capital invertido, patrimonio, ganancia/pérdida y rendimiento. Si toda la cartera tiene una sola moneda, se mantienen los totales generales y se indica `moneda`. Si contiene varias monedas, los campos generales quedan nulos (JSON-B puede omitirlos); el cliente debe mostrar los subtotales. Nunca sumar BTC, USDT y USD sin una conversión explícita.
 
-El dashboard muestra el resumen y las inversiones. Al presionar Comprar se abre el formulario compacto con selección por tipo e instrumento. El catálogo con búsqueda, paginación e históricos queda como consulta opcional dentro del formulario. Los tipos sin instrumentos cargados se indican explícitamente. Los símbolos sin precio o moneda aparecen con compra deshabilitada. El servicio también aplica esa validación. Las referencias de precios son históricas y muestran su fecha; no representan una integración en tiempo real con Binance.
+El dashboard muestra el resumen y las inversiones. Al presionar Comprar se abre el formulario compacto con selección por tipo e instrumento. El catálogo con búsqueda, paginación e históricos queda como consulta opcional dentro del formulario. Los tipos sin instrumentos cargados se indican explícitamente. Los símbolos sin precio o moneda aparecen con compra deshabilitada. El servicio también aplica esa validación. Los precios muestran su fecha. Los mantiene al día `scripts/actualizar_en_vivo.py` mientras cada mercado está abierto (ver [integraciones externas](INTEGRACIONES_EXTERNAS.md)).
 
 ## Integración pendiente y preservación de datos
 

@@ -44,3 +44,4 @@ standalone.bat - Shortcut.lnk
 Mvn & move war - Copy.bat
 Mvn & move war.bat
 Run Wildfly.bat
+__pycache__/

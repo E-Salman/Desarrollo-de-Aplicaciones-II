@@ -192,11 +192,9 @@ function renderDistribucion(posiciones) {
   const api = async (path, options) => (await pedir(path, options)).body;
   function actualizarTotal() { $("total").value = money(dec($("cantidad").value) * dec($("precio").value), moneda); }
   function actualizarTotalVenta() { $("totalVenta").value = money(dec($("cantidadVenta").value) * dec($("precioVenta").value), monedaVenta); }
-  // De dónde salió el precio actual: Binance en vivo (REST), el último cierre por fallback, o el catálogo.
+  // El precio sale de MySQL: el último registro de la tabla precios, que actualiza scripts/actualizar_en_vivo.py.
   function fuentePrecio(p) {
-    if (p.fuenteCotizacion === "BINANCE") return "Precio en vivo (Binance): " + esc(p.fechaCotizacion);
-    if (p.fuenteCotizacion === "RESPALDO") return "Binance no disponible · último cierre: " + esc(p.fechaCotizacion || "-");
-    return p.fechaCotizacion ? "Cierre histórico: " + esc(p.fechaCotizacion) : "Cotización de demostración";
+    return p.fechaCotizacion ? "Último precio: " + esc(p.fechaCotizacion) : "Cotización de demostración";
   }
   function renderResumen(r) {
     ultimoResumen = r;
@@ -325,6 +323,14 @@ function renderDistribucion(posiciones) {
     seguirPendientes([o.id]); await actualizarContadores();
   }
   function avisar(texto) { $("avisoOrden").textContent = texto; $("avisoOrden").hidden = false; }
+  function resultadoOrden(o) {
+    const orden = "Orden #" + o.id + " de " + (o.tipo === "VENTA" ? "venta" : "compra");
+    if (o.estado === "COMPLETADA") return orden + " completada: ya está en tu portfolio.";
+    if (o.estado === "CANCELADA" || o.estado === "DESCARTADA") return orden + " " + estados[o.estado].toLowerCase() + ".";
+    const motivo = (o.motivo || "").replace(/^Rechazada por el mercado:\s*/i, "").replace(/\.+$/, "");
+    return orden + (o.estado === "RECHAZADA" ? " rechazada por el mercado" : " con error técnico") + (motivo ? ": " + motivo : "") +
+      ". La podés enviar de nuevo desde Transacciones.";
+  }
   function filaOrden(o) {
     let acciones = "";
     if (o.estado === "PENDIENTE") acciones = '<button class="secundario" data-cancelar="' + o.id + '">Cancelar</button>';
@@ -354,9 +360,11 @@ function renderDistribucion(posiciones) {
   async function sondear() {
     try {
       const siguen = new Set((await actualizarContadores()).map(o => o.id));
-      const terminaron = [...pendientes].some(id => !siguen.has(id));
+      const terminadas = [...pendientes].filter(id => !siguen.has(id));
       pendientes = siguen;
-      if (terminaron) renderResumen(await api("/portfolio/resumen"));
+      if (terminadas.length) renderResumen(await api("/portfolio/resumen"));
+      // El aviso de "orden enviada" se reemplaza por el resultado, para que no quede diciendo "pendiente".
+      for (const id of terminadas) avisar(resultadoOrden(await api("/ordenes/" + id)));
       if (transacciones.open) await cargarVista();
     } catch (e) { /* un sondeo fallido no corta los siguientes */ }
     if (!pendientes.size || --sondeosRestantes <= 0) { clearInterval(sondeo); sondeo = null; }
@@ -431,7 +439,7 @@ async function iniciar() {
     mysql = (await api("/catalogo/configuracion")).mysql;
 
     $("origen").textContent = mysql
-        ? "Valuación con el precio en vivo de Binance cuando está disponible; si no, con el último cierre del catálogo."
+        ? "Valuación con el último precio de cada instrumento, que se actualiza mientras su mercado está abierto."
         : "Portfolio de demostración";
 
     await Promise.all([
