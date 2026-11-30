@@ -24,6 +24,8 @@ Para el registro/login actual usar [AUTENTICACION.md](AUTENTICACION.md) y
 
 El CI analiza con SonarCloud cada push a `entrega_final`, la rama principal del equipo, usando la cobertura de JaCoCo, y espera el resultado del Quality Gate "Sonar way". Si el gate falla, el CI falla. En las demás ramas el paso se saltea, porque el plan gratuito de SonarCloud solo analiza la rama principal. También se saltea si el repositorio no tiene el secreto `SONAR_TOKEN`.
 
+El JavaScript de las pantallas (`src/main/webapp`) queda fuera de la **métrica de cobertura** (`sonar.coverage.exclusions` en el `pom.xml`): no tiene tests unitarios y se prueba en el navegador, con los scripts de puppeteer, Lighthouse y las pruebas en vivo. Sonar lo sigue analizando por bugs, vulnerabilidades y duplicación. Se decidió el 30/11, cuando el merge de las pantallas nuevas sumó unas 290 líneas de JS y el gate cayó a 11,3% de cobertura del código nuevo. El código Java nuevo estaba al 100%.
+
 Alta, una sola vez, por un administrador del repositorio:
 
 1. Entrar a sonarcloud.io con GitHub e importar el repositorio. Las claves esperadas son la organización `e-salman` y el proyecto `E-Salman_Desarrollo-de-Aplicaciones-II`. Si SonarCloud asigna otras, hay que cambiarlas en el `pom.xml`.
