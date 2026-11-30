@@ -16,7 +16,7 @@
     <title>Favoritos - InversorAR</title>
 
     <link rel="stylesheet"
-          href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261115-nav">
+          href="<%= request.getContextPath() %>/assets/dashboard.css?v=20261129-selector-compra">
 
     <link rel="stylesheet"
           href="<%= request.getContextPath() %>/assets/favoritos.css">

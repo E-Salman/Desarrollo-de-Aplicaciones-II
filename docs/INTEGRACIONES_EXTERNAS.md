@@ -9,8 +9,8 @@ Son dos formas de que un programa le pida algo a otro por HTTP. Cambian el forma
 **REST** (el sistema moderno). Se pide un recurso por URL con los métodos de HTTP y la respuesta suele venir en JSON. Los errores se indican con el código HTTP (404, 500…). Ejemplo:
 
 ```
-GET https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT
-→ {"symbol":"BTCUSDT","price":"97350.12000000"}
+GET https://api.binance.com/api/v3/ticker/tradingDay?symbols=["BTCUSDT","ETHUSDT"]
+→ [{"symbol":"BTCUSDT","openPrice":"60013.02","highPrice":"60652.01","lowPrice":"59644.06","lastPrice":"60330.01",...}, ...]
 ```
 
 **SOAP** (el sistema legado). Es un protocolo más viejo y formal, típico de bancos y mercados. Todo viaja como XML dentro de un sobre (`Envelope` con un `Body`), en general por `POST` a una única URL. Hay un contrato estricto, el **WSDL**, que dice qué operaciones existen y qué campos lleva cada una.
@@ -28,14 +28,18 @@ Usuario crea orden ──► cola JMS "ordenes" ──► EjecutorOrdenesMDB ─
                                                                          │
              EJECUTADA → COMPLETADA · Fault Client → RECHAZADA · timeout/caída/Fault Server/XXE → reintento → DLQ → ERROR
 
-Dashboard ──► PortfolioService ──► CotizacionStrategy = CotizacionBinance ──REST (5 s)──► api.binance.com
-                                                         └─ fallback ──► CotizacionCatalogo (último cierre en MySQL)
+scripts/actualizar_en_vivo.py ──REST──► Binance · API de NASDAQ · data912 (BYMA) · ArgentinaDatos (feriados)
+          │ (mientras cada mercado está abierto)
+          ▼
+   MySQL: tabla precios ◄── Dashboard ──► PortfolioService ──► CotizacionStrategy = CotizacionCatalogo (último precio)
 ```
 
-| Integración | Sistema | Clase | Fallback ante timeout de 5 s |
+| Integración | Sistema | Dónde | Fallback |
 |---|---|---|---|
-| SOAP | Mercado/ALyC (legado): ejecuta la orden | `integracion.MercadoLegadoCliente` | La transacción se deshace y el broker la intenta hasta 3 veces, con 5 s entre intentos. Después la DLQ marca la orden **ERROR**. El usuario la puede reenviar desde Transacciones. |
-| REST | Binance (moderno): precio actual | `integracion.CotizacionBinance` | Último cierre guardado en MySQL (`CotizacionCatalogo`). El dashboard lo indica: "Binance no disponible · último cierre". |
+| SOAP | Mercado/ALyC (legado): ejecuta la orden | `integracion.MercadoLegadoCliente`, en el WAR | Timeout de 5 s. La transacción se deshace y el broker la intenta hasta 3 veces, con 5 s entre intentos. Después la DLQ marca la orden **ERROR**. El usuario la puede reenviar desde Transacciones. |
+| REST | Binance, NASDAQ y data912 (modernos): precios | `scripts/actualizar_en_vivo.py`, proceso aparte que escribe en MySQL | Binance tiene un segundo servidor; si una fuente no responde (timeout de 10 a 60 s según la fuente), ese mercado no se actualiza en esa vuelta y la app sigue mostrando el último precio guardado. Los feriados tienen una lista de respaldo. |
+
+**Decisión del equipo (30/11):** los precios se actualizan con un proceso aparte y la app los lee solo de MySQL. Antes la app consultaba Binance en vivo en cada valuación (`CotizacionBinance`, ya retirada). Con el actualizador, todos los mercados (cripto, NASDAQ y BYMA) se actualizan igual, respetando horarios y feriados, y la app no depende de un servicio externo para mostrar el portfolio.
 
 ## Por qué el mercado legado es un simulador
 
@@ -55,7 +59,7 @@ Si un ALyC diera un endpoint SOAP real, el cliente funcionaría igual: alcanza c
 
 Además, con un sistema real no se podrían **provocar los errores** que la consigna pide demostrar. Nadie puede hacer que un mercado real responda lento, tire un Fault cuando uno quiera o devuelva un XML malicioso. Con el simulador sí, y se ve en vivo que InversorAR reacciona bien a cada caso. En la industria esto se llama *stub* o *mock server* y se usa siempre que se depende de un sistema externo que no se controla (bancos, AFIP, pasarelas de pago).
 
-El simulador es **otro programa**: otro proceso, otro puerto, y se prende y apaga por separado. No forma parte del build ni del WAR; es un único archivo Java que se ejecuta sin compilar y usa solo el JDK. Con REST pasa lo contrario: Binance es real y público, así que no hace falta simularlo.
+El simulador es **otro programa**: otro proceso, otro puerto, y se prende y apaga por separado. No forma parte del build ni del WAR; es un único archivo Java que se ejecuta sin compilar y usa solo el JDK. Con REST pasa lo contrario: Binance, NASDAQ y data912 son reales y públicos, así que no hace falta simularlos.
 
 ## Contrato SOAP
 
@@ -101,21 +105,23 @@ Los valores que se insertan en el sobre se escapan. El simulador usa la misma co
 
 **Timeout:** `HttpClient` con `connectTimeout` de 5 s, más una espera total de 5 s sobre el pedido completo (`sendAsync(...).get(5 s)`), que incluye conexión, encabezados y cuerpo.
 
-## Cotización REST con Binance
+## Precios por REST: el actualizador
 
-`CotizacionBinance` es la implementación activa de la Strategy `CotizacionStrategy`: un bean `@Alternative @Priority` que reemplaza a `CotizacionCatalogo` sin tocar `PortfolioServiceBean`.
+`scripts/actualizar_en_vivo.py` consulta las APIs REST de los sistemas modernos y guarda la vela del día de cada instrumento en la tabla `precios`. La app la lee con `CotizacionCatalogo`, la implementación de la Strategy `CotizacionStrategy`, que toma el registro más reciente.
 
-1. Primero consulta el catálogo MySQL, que fija la **moneda** y el último cierre. La moneda se conserva, porque la usan las órdenes y la conversión a USD.
-2. Después pide `GET /api/v3/ticker/price?symbol=<ticker>` a Binance con un timeout de 5 s. Si responde, usa el precio en vivo y el dashboard muestra "Precio en vivo (Binance)".
-3. Si no responde, falla o no lista el símbolo (HTTP 400), usa el último cierre de MySQL y el dashboard muestra "Binance no disponible · último cierre".
+| Mercado | API REST | Pedidos | Frecuencia y horario |
+|---|---|---|---|
+| Cripto (1.365 pares) | Binance `GET /api/v3/exchangeInfo` (pares vigentes, cada hora) y `GET /api/v3/ticker/tradingDay?symbols=[...]` (de a 100 pares) | 14 por vuelta, unos 11 s | Cada 60 s, 24/7 |
+| Acciones de NASDAQ | `GET https://api.nasdaq.com/api/screener/stocks` | 1 para todas | Cada 5 min, Lun-Vie 9:30-16:00 de Nueva York, sin feriados ni después de un cierre temprano |
+| ETFs que NASDAQ no publica | Yahoo Finance (`yfinance`, opcional) | Lotes de 100 | Cada 15 min, mismo horario |
+| CEDEARs y bonos de BYMA | data912 `GET /live/arg_cedears` y `/live/arg_bonds` | 2 | Cada 5 min, Lun-Vie 11-17 de Buenos Aires, sin feriados |
+| Feriados de BYMA | ArgentinaDatos `GET /v1/feriados/{año}` | 1 por año | Al arrancar |
 
-Además:
-
-- **Caché de 15 s por símbolo**, para no consultar a Binance en cada refresco.
-- **Circuito abierto de 30 s** tras una falla de red o un timeout. Mientras dura, los siguientes precios salen directo de MySQL, así que un portfolio con 10 posiciones no espera 10 timeouts.
-- Un símbolo que Binance no lista se recuerda 10 minutos y **no** abre el circuito.
-- Solo actúa con el perfil MySQL, porque los tickers del demo H2 (`AAPL`, `BTC`) no son pares de Binance. Los tickers se validan (`[A-Z0-9]{2,20}`) antes de armar la URL.
-- La URL base se cambia con `"-Dinversorar.binance.url=…"` (entre comillas en PowerShell). Sirve para los tests y para la demo si la red bloquea `api.binance.com`.
+- **Vela del día:** un registro por instrumento y día (`fecha_hora` a las 00:00). Si la fuente da apertura, máximo y mínimo (Binance, Yahoo), se guardan; si solo da el último precio (NASDAQ, data912), la apertura es la primera que se ve y el máximo y el mínimo se amplían.
+- **Días sin mercado:** en fines de semana y feriados no escribe nada, para no inventar una vela con el precio del último día hábil. Los feriados de NASDAQ se calculan con sus reglas (Viernes Santo, Thanksgiving, días observados).
+- **Pares sin operaciones:** si Binance devuelve precio 0, el par se saltea.
+- **Moneda de cotización:** al arrancar ejecuta `config/mysql-monedas-instrumentos.sql`, que asigna USD a las acciones, ARS a CEDEARs y bonos, y vincula los pares cripto que cotizan en monedas tradicionales. Sin moneda, la app no deja comprar el instrumento.
+- **Credenciales:** la contraseña de MySQL se lee de la variable de entorno `DB_PASSWORD`; nunca está en el código.
 
 ## Cómo levantar el simulador
 
@@ -145,13 +151,13 @@ Con 3 intentos separados 5 s (`max-delivery-attempts=3`), una orden tarda unos 1
 
 ## Guion de demo sugerido
 
-1. Levantar WildFly, con `config\setup-wildfly.ps1`, y el simulador en otra consola.
-2. **REST:** abrir el dashboard. Las posiciones dicen "Precio en vivo (Binance)".
+1. Levantar WildFly, con `config\setup-wildfly.ps1`, el simulador en otra consola y el actualizador de precios en una tercera (`python scripts\actualizar_en_vivo.py`).
+2. **REST:** en la consola del actualizador se ven las vueltas ("cripto: 1293 actualizados…"). En el dashboard, la fecha del "Último precio" de una cripto es la de hoy.
 3. **SOAP OK:** comprar. La consola del simulador muestra el pedido y "EJECUTADA". La orden queda COMPLETADA.
 4. **Fault:** abrir `/modo/fault` y comprar de nuevo. La orden queda RECHAZADA con "Rechazada por el mercado: Mercado cerrado…".
 5. **XXE:** abrir `/modo/xxe` y comprar. La consola muestra el XML malicioso, el log de WildFly "DOCTYPE no está permitido" y la orden pasa a ERROR sin haber leído el archivo.
 6. **Timeout y fallback:** cerrar el simulador con Ctrl+C y comprar. Se ven los reintentos en el log y la orden pasa a ERROR. Volver a levantarlo y reenviarla desde Transacciones: queda COMPLETADA.
-7. **Fallback REST:** reiniciar WildFly con `"-Dinversorar.binance.url=http://localhost:1"` (o cortar la red) y abrir el dashboard: "Binance no disponible · último cierre".
+7. **Fuente REST caída:** cortar la red o apagar el actualizador. La consola registra el error de esa fuente y sigue con las demás; el dashboard sigue mostrando el último precio guardado.
 
 ## Pruebas automáticas
 
@@ -163,11 +169,7 @@ No necesitan internet ni el simulador: cada test levanta su propio servidor HTTP
   - timeout cortado antes de tiempo y default de 5 s;
   - mercado apagado y respuestas que no son SOAP;
   - XXE con una entidad a un archivo temporal "secreto", que se rechaza y cuyo contenido nunca aparece; entidades en cadena y DTD externos.
-- `CotizacionBinanceTest` cubre:
-  - precio en vivo conservando la moneda del catálogo;
-  - timeout → fallback y circuito de 30 s;
-  - símbolo inexistente sin abrir el circuito;
-  - caché de 15 s, JSON ilegible y demo H2 sin salir a internet.
+- El actualizador se prueba con `python scripts\actualizar_en_vivo.py --probar`, que consulta cada fuente y muestra ejemplos sin usar la base.
 - `EjecutorOrdenesTest`:
   - la orden se envía al mercado con sus datos;
   - un Fault la rechaza sin crear la operación;

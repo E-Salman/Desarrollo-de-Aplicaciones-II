@@ -12,7 +12,7 @@ Componentes Jakarta EE 10 implementados en capas: **Compra** y **Venta** (EJB `@
 - [Funcionamiento de la venta](docs/VENTA.md)
 - [Documento técnico](docs/TECNICO.md) (el PDF en `docs/TECNICO.pdf` quedó desactualizado; no se lo considera vigente)
 - [API REST: Problem Details, Idempotency-Key, ETag y 429](docs/API_REST.md)
-- [Integraciones externas: SOAP con el mercado legado, REST con Binance, timeout y fallback](docs/INTEGRACIONES_EXTERNAS.md)
+- [Integraciones externas: SOAP con el mercado legado, precios por REST con el actualizador, timeout y fallback](docs/INTEGRACIONES_EXTERNAS.md)
 - [Asistente de IA: gateway, Gemini, reglas, fallback y pruebas de IA](docs/ASISTENTE_IA.md)
 - [Integración con Login, BD y otras ramas](docs/INTEGRACION.md)
 - [Esquema MySQL completo](docs/MYSQL_ESQUEMA.md) y [configuración/pruebas MySQL](docs/MYSQL.md)
@@ -99,7 +99,29 @@ Las órdenes se ejecutan contra el **mercado legado (SOAP)**, un simulador que c
 powershell -ExecutionPolicy Bypass -File legado\iniciar-mercado.ps1
 ```
 
-Los precios del portfolio salen en vivo de Binance (REST) y, si no responde en 5 s, del último cierre en MySQL. Detalle, modos de falla para la demo y por qué se simula el legado: [integraciones externas](docs/INTEGRACIONES_EXTERNAS.md).
+Los precios del portfolio salen de MySQL: el último precio de cada instrumento, que mantiene al día el actualizador de abajo. Detalle, modos de falla para la demo y por qué se simula el legado: [integraciones externas](docs/INTEGRACIONES_EXTERNAS.md).
+
+#### Actualizar precios en MySQL
+
+`scripts/actualizar_en_vivo.py` mantiene al día la tabla `precios` mientras cada mercado está abierto. Se deja corriendo en otra consola:
+
+| Mercado | Fuente | Frecuencia | Horario |
+|---|---|---|---|
+| Acciones de NASDAQ | API de NASDAQ (un pedido para todas) | 5 min | Lun-Vie 9:30-16:00 de Nueva York, sin feriados ni cierres tempranos |
+| ETFs que NASDAQ no publica | Yahoo Finance (opcional, `pip install yfinance pandas`) | 15 min | Igual que NASDAQ |
+| CEDEARs y bonos | data912 (BYMA) | 5 min | Lun-Vie 11-17 de Buenos Aires, sin feriados (API de ArgentinaDatos, con lista de respaldo) |
+| Cripto | Binance, vela del día de a 100 pares | 60 s | 24/7 |
+
+Al arrancar completa la moneda de cotización que falte (`config/mysql-monedas-instrumentos.sql`): USD para acciones, ARS para CEDEARs y bonos. Sin ella, la app no deja comprar esos instrumentos.
+
+```powershell
+pip install mysql-connector-python requests tzdata
+# En la MISMA consola donde se corre el script (cada consola tiene sus propias variables). La contraseña no se ve al escribirla.
+$s = Read-Host "Contraseña de MySQL" -AsSecureString; $env:DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+python scripts\actualizar_en_vivo.py --probar          # prueba las fuentes sin tocar la base
+python scripts\actualizar_en_vivo.py                   # deja todo actualizándose
+```
+DB_HOST, DB_PORT, DB_USER y DB_NAME tienen valores por defecto (localhost, 3306, root e instrumentos).
 
 ### Variante H2 (desarrollo)
 

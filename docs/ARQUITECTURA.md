@@ -31,7 +31,7 @@ CompraService/CompraServiceBean   VentaService/VentaServiceBean        Portfolio
 - `business.dto`: contratos de entrada y salida entre negocio y presentación; las entidades nunca se exponen por REST. Incluye `InstrumentoMercado`/`PrecioMercado` (catálogo MySQL) y `TotalesMonedaDto` (totales por moneda del resumen).
 - `presentation.api`: infraestructura HTTP de `/api`: errores en Problem Details, Idempotency-Key, ETag y límite de pedidos (429). Detalle en [API REST](API_REST.md).
 - `ia`: gateway del asistente de IA. `Asistente` aplica las reglas de entrada y salida, el plazo de 5 s y el fallback; `ProveedorIA` tiene dos implementaciones (`ProveedorGemini` y `ProveedorSimulado`), y `NoticiasGoogle` trae noticias por RSS. Detalle en [asistente de IA](ASISTENTE_IA.md).
-- `integracion`: clientes de sistemas externos. `MercadoLegadoCliente` (SOAP con el mercado legado, Fault, XXE y timeout de 5 s; lo usa `EjecutorOrdenes`), `CotizacionBinance` (REST) y `XmlSeguro`. Detalle en [integraciones externas](INTEGRACIONES_EXTERNAS.md).
+- `integracion`: clientes de sistemas externos. `MercadoLegadoCliente` (SOAP con el mercado legado, Fault, XXE y timeout de 5 s; lo usa `EjecutorOrdenes`), y `XmlSeguro`. Los precios los consulta por REST un proceso aparte, `scripts/actualizar_en_vivo.py`, que los guarda en MySQL. Detalle en [integraciones externas](INTEGRACIONES_EXTERNAS.md).
 - `data`: entidades JPA, enumeraciones y repositorios (Repository/DAO). No conoce REST. Incluye `Orden`/`OrdenDetalle` (registro transaccional de una compra en modo MySQL) y `CatalogoMercadoRepository` (lectura del esquema de mercado con SQL nativo).
 
 La solicitud atraviesa únicamente la capa siguiente: presentación → negocio → datos. Una compra o venta se registra dentro de una transacción gestionada por el contenedor (`TransactionAttribute.REQUIRED`); el total se calcula en el servidor. `ReglaNegocioException` es `@ApplicationException(rollback = true)`, así que una regla fallida revierte los cambios de esa operación — en modo MySQL esto incluye la `Orden`/`OrdenDetalle` de la compra, en la misma transacción que la `Operacion`.
@@ -60,7 +60,7 @@ Esta consolidación se recalcula desde cero en cada llamada (no es conversaciona
 
 1. **Repository/DAO**: `InstrumentoRepository`, `PortfolioRepository`, `OperacionRepository`, `OrdenRepository` y `CatalogoMercadoRepository` encapsulan `EntityManager` y consultas (nativas, en el caso del catálogo MySQL).
 2. **Service Facade**: `PortfolioService` compone identidad, persistencia, cotización y planificación detrás de un contrato pequeño (`obtenerResumen`/`obtenerPosiciones`/`calcularSimulacion`).
-3. **Strategy**: `CotizacionStrategy` desacopla cómo se obtiene el precio de mercado de un instrumento (catálogo H2 de demo o último cierre de MySQL); se puede sustituir sin tocar la consolidación (ver tests en `ComponentesTest`). La implementación activa es `CotizacionBinance` (REST, con fallback a `CotizacionCatalogo`); ver [integraciones externas](INTEGRACIONES_EXTERNAS.md).
+3. **Strategy**: `CotizacionStrategy` desacopla cómo se obtiene el precio de mercado de un instrumento (catálogo H2 de demo o último cierre de MySQL); se puede sustituir sin tocar la consolidación (ver tests en `ComponentesTest`). La implementación activa es `CotizacionCatalogo`, que toma el último precio de la tabla `precios`; esa tabla la mantiene al día `scripts/actualizar_en_vivo.py` (ver [integraciones externas](INTEGRACIONES_EXTERNAS.md)).
 
 ### Órdenes asincrónicas en MySQL
 

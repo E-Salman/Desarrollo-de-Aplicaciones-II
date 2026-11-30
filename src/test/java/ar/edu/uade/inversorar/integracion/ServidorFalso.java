@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Servidor HTTP local para los tests: hace de mercado legado, Binance, Gemini o Google News sin salir a internet. */
+/** Servidor HTTP local para los tests: hace de mercado legado, Gemini o Google News sin salir a internet. */
 public class ServidorFalso implements AutoCloseable {
     public volatile int estado = 200;
     public volatile String cuerpo = "";

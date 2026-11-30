@@ -30,7 +30,7 @@ El navegador nunca habla con el proveedor de IA: todo pasa por el gateway. Así 
 | `NoticiasGoogle` | `ia` | RSS público de Google News, sin clave, leído con `XmlSeguro` |
 | `AsistenteGateway` | `ia` | Elige el proveedor al arrancar y carga la guía de uso (`src/main/resources/ia/guia.md`) |
 
-`ProveedorIA` aplica el mismo patrón Strategy que la cotización (Binance o catálogo) y que el mercado (SOAP real o simulador).
+`ProveedorIA` aplica el mismo patrón Strategy que la cotización (`CotizacionStrategy`) y que el mercado (SOAP real o simulador).
 
 ## Proveedor: Google Gemini
 

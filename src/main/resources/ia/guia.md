@@ -23,8 +23,10 @@ menú de usuario, que tiene "Transacciones" (con la cantidad de órdenes pendien
 - "Distribución": gráfico de cómo se reparte el portfolio entre los instrumentos.
 - "Mis inversiones": cada posición con cantidad, precio de compra promedio, valor actual y rendimiento (en dinero y en
   porcentaje).
-- El precio de las criptomonedas se toma en vivo de Binance ("Precio en vivo (Binance)"). Si Binance no responde, se usa
-  el último cierre guardado ("Binance no disponible · último cierre").
+- El valor actual se calcula con el último precio guardado de cada instrumento ("Último precio" y su fecha). Los precios
+  se actualizan mientras cada mercado está abierto: cripto cada minuto, todos los días; acciones de NASDAQ, CEDEARs y
+  bonos de BYMA cada pocos minutos en su horario de negociación. Fuera de ese horario se ve el último precio del día hábil.
+- Las acciones de NASDAQ cotizan en dólares (USD); los CEDEARs y bonos de BYMA, en pesos (ARS).
 
 ## Comprar
 1. Botón "+ Comprar".
@@ -66,7 +68,7 @@ menú de usuario, que tiene "Transacciones" (con la cantidad de órdenes pendien
   y no proyecta ganancias.
 - Se elige la "Moneda de referencia" (ARS o USD), el "Capital a distribuir" y el porcentaje para cada tipo. El total
   no puede superar el 100 % y se puede dejar una parte sin asignar.
-- "Aplicar simulación" guarda el plan; "Reiniciar" lo borra. El plan se conserva durante la sesión y se reinicia al
+- "Guardar simulación" guarda el plan; "Reiniciar" lo borra. El plan se conserva durante la sesión y se reinicia al
   cerrar sesión. Cambiar de ARS a USD cambia la referencia, sin convertir el capital.
 
 ## Asistente

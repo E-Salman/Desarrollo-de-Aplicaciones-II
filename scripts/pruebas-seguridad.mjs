@@ -150,9 +150,13 @@ await conToken('basura.no-es.un-jwt', 'token malformado → 401');
     const vacio = JSON.parse((await ana.pedir('/api/catalogo?q=zzzzqqqq')).texto).length;
     for (const q of ["' OR '1'='1", "') OR 1=1-- -", '%', '_', '%%%',"\\' UNION SELECT email,password FROM usuarios-- -"]) {
         const r = await ana.pedir(`/api/catalogo?q=${encodeURIComponent(q)}`);
-        const filas = r.status === 200 ? JSON.parse(r.texto).length : 0;
+        const lista = r.status === 200 ? JSON.parse(r.texto) : [];
+        const filas = lista.length;
         const fuga = /\$2[aby]\$|pbkdf2|@inversorar\.test/i.test(r.texto);
-        registrar('Inyección', `SQL en la búsqueda del catálogo: ${q}`, (r.status === 400 || filas <= Math.max(vacio, 0)) && !fuga && r.status !== 500, `HTTP ${r.status}, ${filas} filas`);
+        // % y _ tienen que buscarse literales: puede haber resultados (hay bonos con "9.125%" en el nombre),
+        // pero todos tienen que contener ese texto. Si fueran comodines, devolverían cualquier instrumento.
+        const literal = /^[%_]+$/.test(q) ? lista.every(i => `${i.simbolo} ${i.nombre}`.includes(q)) : filas <= Math.max(vacio, 0);
+        registrar('Inyección', `SQL en la búsqueda del catálogo: ${q}`, (r.status === 400 || literal) && !fuga && r.status !== 500, `HTTP ${r.status}, ${filas} filas`);
     }
     for (const ticker of ["BTCUSDT' OR '1'='1", 'BTCUSDT; DROP TABLE ordenes;--']) {
         const r = await ana.pedir('/api/compras', { method: 'POST', json: { ticker, cantidad: 1, precioUnitario: 1, fecha: hoy } });
